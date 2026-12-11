@@ -770,6 +770,10 @@ async function seed(force) {
     S.seen = S.seen || [];
     if (!S.seen.length && S.patterns.length) S.seen = S.patterns.map(p => p.id);
     for (const p of list) {
+      if (p.replaces && !S.seen.includes(p.id)) {
+        const i = S.patterns.findIndex(x => x.id === p.replaces);
+        if (i >= 0) { S.patterns.splice(i, 1); delete S.progress[p.replaces]; delete S.ui[p.replaces]; pending.add('p:' + p.replaces); pending.add('progress'); }
+      }
       if (pat(p.id) || (!force && S.seen.includes(p.id))) continue;
       p.v = 1; p.created = Date.now(); S.patterns.push(p); pending.add(keyFor(p)); n++;
     }
