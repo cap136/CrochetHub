@@ -27,7 +27,7 @@ function save(...keys) {
 const pat = id => S.patterns.find(p => p.id === id);
 const keyFor = p => 'p:' + p.id;
 const UI_DEF = { tech: 'overlay', tab: 'work', zoom: 0, marks: true, sv: false, back: false, turn: true, paint: 1 };
-const ui = id => { const u = S.ui[id] || (S.ui[id] = {}); for (const k in UI_DEF) if (!(k in u)) u[k] = UI_DEF[k]; return u; };
+const ui = id => { const u = S.ui[id] || (S.ui[id] = {}); if (!('tech' in u)) { const p = S.patterns.find(x => x.id === id); if (p && p.defaultTech) u.tech = p.defaultTech; } for (const k in UI_DEF) if (!(k in u)) u[k] = UI_DEF[k]; return u; };
 const prog = (id, tech) => { S.progress[id] = S.progress[id] || {}; return (S.progress[id][tech] = S.progress[id][tech] || { cur: 1, done: {}, steps: {} }); };
 
 // ---------------------------------------------------------------- sync (Google Sheet web app)
@@ -765,18 +765,24 @@ function renderHowto(sec) {
 
 // ---------------------------------------------------------------- start
 async function seed(force) {
-  if (S.patterns.length && !force) return 0;
   try {
-    const list = await (await fetch('patterns.json')).json(); let n = 0;
-    for (const p of list) { if (!pat(p.id)) { p.v = 1; p.created = Date.now(); S.patterns.push(p); pending.add(keyFor(p)); n++; } }
-    if (n) save('index'); return n;
+    const list = await (await fetch('patterns.json', { cache: 'no-cache' })).json(); let n = 0;
+    S.seen = S.seen || [];
+    if (!S.seen.length && S.patterns.length) S.seen = S.patterns.map(p => p.id);
+    for (const p of list) {
+      if (pat(p.id) || (!force && S.seen.includes(p.id))) continue;
+      p.v = 1; p.created = Date.now(); S.patterns.push(p); pending.add(keyFor(p)); n++;
+    }
+    list.forEach(p => { if (!S.seen.includes(p.id)) S.seen.push(p.id); });
+    if (n) save('index'); else persist();
+    return n;
   } catch (e) { return 0; }
 }
 (async () => {
   render();
   if (S.settings.syncUrl) { await pull(false); }
-  if (!S.patterns.length && !S.t.index) { await seed(); render(); }
-  else render();
+  const added = await seed(false); if (added) toast(`Added ${added} new pattern${added > 1 ? 's' : ''} to your library`);
+  render();
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.settings.syncUrl) pull(false); else if (document.visibilityState === 'hidden') push(); });
 })();
 })();
