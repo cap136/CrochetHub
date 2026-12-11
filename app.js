@@ -38,7 +38,7 @@ function valueFor(key) {
   if (key === 'index') return { _t: S.t[key], data: S.patterns.map(p => p.id) };
   if (key === 'links') return { _t: S.t[key], data: S.links };
   if (key === 'progress') return { _t: S.t[key], data: S.progress };
-  if (key === 'prefs') return { _t: S.t[key], data: { weight: S.settings.weight, lh: S.settings.lh } };
+  if (key === 'prefs') return { _t: S.t[key], data: { weight: S.settings.weight, lh: S.settings.lh, guide: S.settings.guide && { open: S.settings.guide.open, min: S.settings.guide.min, sec: S.settings.guide.sec } } };
   return null;
 }
 async function push() {
@@ -71,7 +71,7 @@ async function pull(showToast) {
         if (i >= 0) S.patterns[i] = v.data; else S.patterns.push(v.data);
       } else if (key === 'links') S.links = v.data;
       else if (key === 'progress') S.progress = v.data;
-      else if (key === 'prefs') Object.assign(S.settings, v.data);
+      else if (key === 'prefs') { const gd = v.data.guide; delete v.data.guide; Object.assign(S.settings, v.data); if (gd) Object.assign(G(), gd); }
       else if (key === 'index') {
         const order = v.data;
         S.patterns = S.patterns.filter(p => order.includes(p.id) || !remoteIds.includes(p.id));
@@ -315,11 +315,11 @@ function renderPattern(p, tabArg) {
   <div class="phead"><a class="btn sm" href="#/">Library</a><h1 id="pname">${esc(p.name)}</h1></div>
   <div class="row small mut">${p.grid[0].length} × ${p.grid.length} · ${p.palette.map(c => `<span class="chip" style="padding:2px 8px;font-size:13px"><i style="background:${esc(c.hex)};width:12px;height:12px"></i>${esc(c.name)}</span>`).join(' ')}</div>
   <div class="techs" role="group" aria-label="Technique">${TECH_KEYS.map(k => `<button type="button" data-tech="${k}" aria-pressed="${k === tech}" title="${E.TECHS[k].name}">${E.TECHS[k].short}</button>`).join('')}</div>
-  <p class="small"><a href="#/howto/${tech}">How ${E.TECHS[tech].name.toLowerCase()} works</a>${techWarn(p, tech) ? ` · <span class="mut">${techWarn(p, tech)}</span>` : ''}${mosaicInfo && mosaicInfo.changed ? ` · <span class="mut">${mosaicInfo.changed} squares adjusted for mosaic</span>` : ''}</p>
+  <p class="small"><a href="#/howto/${tech}">How ${E.TECHS[tech].name.toLowerCase()} works</a> · <button type="button" class="linkbtn" data-guide="${tech}">Keep the guide open while I work</button>${techWarn(p, tech) ? ` · <span class="mut">${techWarn(p, tech)}</span>` : ''}${mosaicInfo && mosaicInfo.changed ? ` · <span class="mut">${mosaicInfo.changed} squares adjusted for mosaic</span>` : ''}</p>
   <nav class="tabs">${['work', 'chart', 'size', 'notes'].map(t => `<a href="#/p/${esc(p.id)}/${t}" class="${u.tab === t ? 'on' : ''}">${{ work: 'Work', chart: 'Chart', size: 'Size', notes: 'Notes and print' }[t]}</a>`).join('')}</nav>
   <div id="tab"></div>`;
   editable($('#pname'), v => { p.name = v; touch(p); save(keyFor(p)); });
-  $$('[data-tech]').forEach(b => b.onclick = () => { u.tech = b.dataset.tech; persist(); renderPattern(p); });
+  $$('[data-tech]').forEach(b => b.onclick = () => { u.tech = b.dataset.tech; persist(); const g = G(); if (g.open && TECH_KEYS.includes(g.sec) && g.sec !== u.tech) { g.sec = u.tech; saveGuide(); renderGuide(); } renderPattern(p); });
   ({ work: tabWork, chart: tabChart, size: tabSize, notes: tabNotes }[u.tab] || tabWork)(p, $('#tab'));
 }
 
@@ -755,13 +755,97 @@ const HOWTO = [
  ['print','Printing and PDFs',`<ul><li>Print tracker (in Notes and print) prints the chart and every row with a checkbox for each step, in the technique you have picked.</li><li>On iPhone: tap Share, then Print, then pinch out on the preview to save it as a PDF.</li></ul>`],
  ['sync','Google Sheet sync and backups',`<ul><li>Without sync, everything saves in this browser only. With sync, your patterns, links and progress save to a Google Sheet you own, so your phone and computer match.</li><li>Set it up once in <a href="#/settings">Settings</a>; the walkthrough there shows each screen. Then paste the same link on each device.</li><li>The dot in the top bar shows sync: green is saved, yellow is saving, red means it couldn't reach your sheet.</li><li>Download backup saves everything as a file; Restore brings it back.</li></ul>`]
 ];
+// ----- how-to pictures: step-by-step drawings (guide.js)
+function vizHtml(id) {
+  const fr = (window.GuideViz || {})[id]; if (!fr || !fr.length) return '';
+  const f = fr[0];
+  return `<figure class="viz" data-viz="${id}" data-i="0"><div class="vframe">${f.svg}</div><figcaption>${esc(f.t)}</figcaption>${fr.length > 1 ? `<div class="vnav"><button class="btn sm" type="button" data-v="-1" disabled>Back</button><span class="small mut vcount">Step 1 of ${fr.length}</span><button class="btn sm" type="button" data-v="1">Next</button></div>` : ''}</figure>`;
+}
+function vizStep(fig, d) {
+  const fr = window.GuideViz[fig.dataset.viz], i = Math.min(Math.max(0, +fig.dataset.i + d), fr.length - 1);
+  fig.dataset.i = i; fig.querySelector('.vframe').innerHTML = fr[i].svg; fig.querySelector('figcaption').textContent = fr[i].t;
+  fig.querySelector('.vcount').textContent = `Step ${i + 1} of ${fr.length}`;
+  fig.querySelector('[data-v="-1"]').disabled = i === 0; fig.querySelector('[data-v="1"]').disabled = i === fr.length - 1;
+}
+function wireDoc(doc) {
+  doc.addEventListener('click', e => {
+    const v = e.target.closest('[data-v]'); if (v) { vizStep(v.closest('.viz'), +v.dataset.v); return; }
+    const g = e.target.closest('[data-guide]'); if (g) { openGuide(g.dataset.guide); return; }
+    if (doc !== document) { const a = e.target.closest('a[href^="#"]'); if (a) { e.preventDefault(); location.hash = a.getAttribute('href'); window.focus(); } }
+  });
+}
+wireDoc(document);
+
 function renderHowto(sec) {
   document.title = 'How to · Crochet Hub';
   app.innerHTML = `<h1>How to use Crochet Hub</h1>
+  <p class="small mut" style="max-width:820px">Each part has pictures you can step through. Tap Read while I work to keep a part open in a small window on any page.</p>
   <nav class="row small" style="margin:8px 0 6px">${HOWTO.map(([id, t]) => `<a class="btn sm" href="#/howto/${id}">${esc(t)}</a>`).join('')}</nav>
-  ${HOWTO.map(([id, t, html]) => `<section class="card" id="h-${id}" style="margin-top:14px;max-width:820px"><h2 style="margin-top:0">${esc(t)}</h2>${html}</section>`).join('')}`;
+  ${HOWTO.map(([id, t, html]) => `<section class="card howsec" id="h-${id}" style="margin-top:14px;max-width:820px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(t)}</h2><button class="btn sm" type="button" data-guide="${id}">Read while I work</button></div><div class="howgrid"><div>${html}</div>${vizHtml(id)}</div></section>`).join('')}`;
   if (sec) { const el = $('#h-' + sec); if (el) setTimeout(() => el.scrollIntoView({ block: 'start' }), 0); }
 }
+
+// ----- floating guide window: drag by the top bar, resize from the corner, shrink to a tab; saves with your settings
+const G = () => (S.settings.guide = Object.assign({ open: false, min: false, sec: 'start' }, S.settings.guide || {}));
+let pipWin = null;
+function guideDefaults(g) {
+  const vw = innerWidth, vh = innerHeight;
+  if (g.w == null) { if (vw < 700) { g.w = vw - 20; g.h = Math.min(Math.round(vh * .5), 460); g.x = 10; g.y = 62; } else { g.w = 390; g.h = Math.min(560, vh - 110); g.x = vw - 410; g.y = 76; } }
+  g.w = Math.min(Math.max(240, g.w), vw - 8); g.h = Math.min(Math.max(160, g.h), vh - 8);
+  g.x = Math.min(Math.max(4, g.x), vw - g.w - 4); g.y = Math.min(Math.max(4, g.y), vh - 48);
+}
+function guideInner(g, inPip) {
+  const cur = HOWTO.find(h => h[0] === g.sec) || HOWTO[0];
+  return `<div class="ghead"><select id="gsec" aria-label="Guide topic">${HOWTO.map(([id, t]) => `<option value="${id}" ${id === cur[0] ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
+    ${inPip ? '' : `${'documentPictureInPicture' in window ? '<button type="button" class="gbtn" id="gpip" title="Open in its own window that stays on top">Pop out</button>' : ''}<button type="button" class="gbtn" id="gmin" title="Shrink to a tab" aria-label="Shrink">–</button><button type="button" class="gbtn" id="gx" title="Close" aria-label="Close">×</button>`}</div>
+    <div class="gbody">${vizHtml(cur[0])}${cur[2]}<p class="small"><a href="#/howto/${cur[0]}">Open on the How to page</a></p></div>${inPip ? '' : '<div class="gsize" title="Drag to resize" aria-hidden="true"></div>'}`;
+}
+function saveGuide() { save('prefs'); }
+function renderGuide() {
+  const g = G();
+  let win = $('#guide'), tab = $('#gtab');
+  if (!win) { win = document.createElement('div'); win.id = 'guide'; win.className = 'gwin'; win.setAttribute('role', 'dialog'); win.setAttribute('aria-label', 'Guide'); document.body.appendChild(win); }
+  if (!tab) { tab = document.createElement('button'); tab.id = 'gtab'; tab.type = 'button'; tab.className = 'gtab'; tab.textContent = 'Guide'; document.body.appendChild(tab); tab.onclick = () => { g.min = false; saveGuide(); renderGuide(); }; }
+  if (pipWin) { win.hidden = true; tab.hidden = true; fillPip(); return; }
+  win.hidden = !g.open || g.min; tab.hidden = !(g.open && g.min);
+  if (win.hidden) return;
+  guideDefaults(g);
+  Object.assign(win.style, { left: g.x + 'px', top: g.y + 'px', width: g.w + 'px', height: g.h + 'px' });
+  win.innerHTML = guideInner(g, false);
+  $('#gsec', win).onchange = e => { g.sec = e.target.value; saveGuide(); renderGuide(); };
+  $('#gx', win).onclick = () => { g.open = false; saveGuide(); renderGuide(); };
+  $('#gmin', win).onclick = () => { g.min = true; saveGuide(); renderGuide(); };
+  const pb = $('#gpip', win); if (pb) pb.onclick = popOut;
+  const drag = (el, mode) => el.addEventListener('pointerdown', e => {
+    if (mode === 'move' && e.target.closest('select,button')) return;
+    e.preventDefault(); el.setPointerCapture(e.pointerId);
+    const sx = e.clientX, sy = e.clientY, o = { x: g.x, y: g.y, w: g.w, h: g.h };
+    const mv = ev => {
+      if (mode === 'move') { g.x = o.x + ev.clientX - sx; g.y = o.y + ev.clientY - sy; } else { g.w = o.w + ev.clientX - sx; g.h = o.h + ev.clientY - sy; }
+      guideDefaults(g); Object.assign(win.style, { left: g.x + 'px', top: g.y + 'px', width: g.w + 'px', height: g.h + 'px' });
+    };
+    const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); saveGuide(); };
+    el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  });
+  drag($('.ghead', win), 'move'); drag($('.gsize', win), 'size');
+}
+function openGuide(sec) { const g = G(); if (sec) g.sec = sec; g.open = true; g.min = false; saveGuide(); renderGuide(); }
+async function popOut() {
+  const g = G();
+  try {
+    pipWin = await documentPictureInPicture.requestWindow({ width: Math.max(320, g.w), height: Math.max(360, g.h) });
+    document.querySelectorAll('link[rel=stylesheet]').forEach(l => pipWin.document.head.appendChild(l.cloneNode()));
+    pipWin.document.body.className = 'pip'; wireDoc(pipWin.document);
+    pipWin.addEventListener('pagehide', () => { pipWin = null; renderGuide(); });
+    renderGuide();
+  } catch (e) { pipWin = null; toast('This browser couldn\'t open a separate window'); }
+}
+function fillPip() {
+  const g = G(), d = pipWin.document; d.title = 'Guide · Crochet Hub';
+  d.body.innerHTML = `<div class="gwin">${guideInner(g, true)}</div>`;
+  d.getElementById('gsec').onchange = e => { g.sec = e.target.value; saveGuide(); fillPip(); };
+}
+addEventListener('resize', () => { if (G().open && !G().min && !pipWin) renderGuide(); });
 
 // ---------------------------------------------------------------- start
 async function seed(force) {
@@ -783,8 +867,8 @@ async function seed(force) {
   } catch (e) { return 0; }
 }
 (async () => {
-  render();
-  if (S.settings.syncUrl) { await pull(false); }
+  render(); renderGuide();
+  if (S.settings.syncUrl) { await pull(false); renderGuide(); }
   const added = await seed(false); if (added) toast(`Added ${added} new pattern${added > 1 ? 's' : ''} to your library`);
   render();
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.settings.syncUrl) pull(false); else if (document.visibilityState === 'hidden') push(); });

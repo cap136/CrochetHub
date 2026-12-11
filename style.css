@@ -128,3 +128,30 @@ pre{overflow:auto;background:var(--paper);border:1px solid var(--ln);border-radi
 }
 
 details.how{margin:6px 0}details.how summary{cursor:pointer;color:var(--acc);font-weight:500;min-height:36px;display:flex;align-items:center}
+
+/* how-to pictures */
+.howgrid{display:grid;gap:14px;margin-top:8px}
+.howgrid>.viz{order:-1}
+@media(min-width:760px){.howgrid{grid-template-columns:minmax(0,1fr) minmax(0,340px);align-items:start}.howgrid>.viz{order:0}}
+.viz{margin:0;background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:10px;display:grid;gap:8px}
+.viz svg{display:block;width:100%;height:auto;max-height:300px;color:var(--ink)}
+.viz figcaption{font-size:15px;line-height:1.4}
+.vnav{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.vnav button:disabled{opacity:.4;cursor:default}
+.linkbtn{background:none;border:0;padding:0;color:var(--acc);text-decoration:underline;font:inherit;min-height:32px;cursor:pointer}
+
+/* floating guide window */
+.gwin{position:fixed;z-index:40;display:flex;flex-direction:column;background:var(--paper);border:1px solid var(--ln);border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.28);overflow:hidden}
+.ghead{display:flex;align-items:center;gap:6px;padding:8px;background:var(--bar);color:#fff;cursor:move;touch-action:none;user-select:none;flex:none}
+.ghead select{flex:1;min-height:36px;border-radius:9px;border:0;padding:0 8px;background:rgba(255,255,255,.14);color:#fff;font-size:15px}
+.ghead select option{color:#000}
+.gbtn{min-height:36px;min-width:36px;border:0;border-radius:9px;background:rgba(255,255,255,.14);color:#fff;font-size:15px;padding:0 10px}
+.gbody{overflow:auto;padding:12px 14px 22px;flex:1;font-size:15px}
+.gbody ul,.gbody ol{padding-left:20px}
+.gbody .viz{margin-bottom:10px}
+.gsize{position:absolute;right:0;bottom:0;width:26px;height:26px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 50%,var(--mut) 50%,var(--mut) 58%,transparent 58%,transparent 70%,var(--mut) 70%,var(--mut) 78%,transparent 78%)}
+.gtab{position:fixed;z-index:40;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));min-height:44px;padding:0 16px;border-radius:99px;border:0;background:var(--acc);color:#fff;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+body.pip{margin:0}
+body.pip .gwin{position:static;height:100vh;border:0;border-radius:0;box-shadow:none}
+body.pip .ghead{cursor:default}
+@media print{.gwin,.gtab{display:none!important}}
