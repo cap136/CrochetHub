@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Crochet Hub</title>
+<meta name="theme-color" content="#2a2230">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&family=Pacifico&family=Lobster&family=Great+Vibes&family=Dancing+Script:wght@700&family=Bebas+Neue&family=Anton&family=Archivo+Black&family=Fredoka:wght@600&family=Satisfy&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="#/">Crochet Hub</a>
+  <nav class="topnav">
+    <a href="#/" data-nav="lib">Library</a>
+    <a href="#/new/text" data-nav="text">Text</a>
+    <a href="#/new/image" data-nav="image">Image</a>
+    <a href="#/howto" data-nav="howto">How to</a>
+    <a href="#/settings" data-nav="settings" aria-label="Settings">Settings</a>
+  </nav>
+  <span class="sync" id="sync" title="Sync status"></span>
+</header>
+<main id="app" aria-live="polite"></main>
+<div id="toast" class="toast" role="status" hidden></div>
+<section id="print" aria-hidden="true"></section>
+<script src="font.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
