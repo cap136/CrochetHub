@@ -216,7 +216,7 @@ E.WEIGHTS = [
 // default gauge per 4 in for a technique (estimate)
 E.gauge = (weightId, tech, p) => {
   const w = E.WEIGHTS.find(x => x.id === weightId) || E.WEIGHTS[3];
-  if (tech === 'tapestry' && p && p.stitch === 'hdc') return {sts: +(w.sts*0.875).toFixed(1), rows: +(w.rows*0.855).toFixed(1)};
+  if (tech === 'tapestry' && p && p.stitch === 'hdc') return {sts: +(w.sts*0.875).toFixed(1), rows: +(w.rows*0.611).toFixed(1)};
   if (tech === 'interlock') return {sts: +(w.sts/2).toFixed(1), rows: +(w.rows/2).toFixed(1)};
   if (tech === 'filet') return {sts: +(w.sts/3).toFixed(1), rows: +(w.rows/2).toFixed(1)};
   if (tech === 'overlay' || tech === 'inset') return {sts: w.sts, rows: +(w.rows*1.1).toFixed(1)};
