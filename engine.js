@@ -8,7 +8,8 @@ E.TECHS = {
   overlay: {name:'Overlay mosaic', short:'Overlay', unit:'stitches'},
   inset:   {name:'Inset mosaic', short:'Inset', unit:'stitches'},
   interlock:{name:'Interlocking', short:'Interlocking', unit:'squares'},
-  tapestry:{name:'Tapestry / graphgan', short:'Tapestry', unit:'stitches'}
+  tapestry:{name:'Tapestry / graphgan', short:'Tapestry', unit:'stitches'},
+  filet:   {name:'Filet crochet', short:'Filet', unit:'squares'}
 };
 
 // ---------- helpers
@@ -22,6 +23,10 @@ E.motifColor = p => {
   c.forEach((v,k)=>{ if (v>0 && (best<0 || v < c[best])) best = k; });
   return best < 0 ? 0 : best;
 };
+
+// Filet: one yarn. Squares in the background color are open spaces; every other color is a solid block.
+E.filetBg = p => (p.fbg != null && p.fbg < p.palette.length) ? p.fbg : E.mainColor(p);
+E.filetYarn = p => { const bg = E.filetBg(p), c = E.counts(p); let best = -1; c.forEach((v,k)=>{ if (k!==bg && v>0 && (best<0 || v>c[best])) best = k; }); return best < 0 ? (bg===0?1:0) : best; };
 
 // ---------- mosaic (overlay + inset share the same chart)
 // Returns {H,W,cells:[bottom-up arrays of 0/1], a:[bottom-up bg palette idx], b, changed}
@@ -138,6 +143,46 @@ E.rows = (p, tech, opts) => {
     }
     return out;
   }
+  if (tech === 'filet') {
+    const bg = E.filetBg(p), yarn = E.filetYarn(p);
+    const H = p.grid.length, W = p.grid[0].length, out = [];
+    const blk = (k, c) => +p.grid[H-1-k][c] !== bg;
+    for (let k = 0; k < H; k++) {
+      // Row 1 is worked back along the foundation chain (right to left for right-handers); then turn every row.
+      let rightToLeft = (k % 2 === 0) ? !lh : lh;
+      const cols = Array.from({length: W}, (_, i) => rightToLeft ? W - 1 - i : i);
+      const seq = cols.map(c => blk(k, c) ? 'b' : 'o');
+      const rr = runs(seq), steps = [];
+      let i0 = 0;
+      const span = (a, n) => { const c1 = cols[a], c2 = cols[a + n - 1]; return [Math.min(c1, c2), Math.max(c1, c2)]; };
+      rr.forEach(([t, n], ri) => {
+        let txt;
+        if (ri === 0) {
+          if (k === 0) {
+            const ch = t === 'b' ? 3 * W + 3 : 3 * W + 5;
+            steps.push(['s', `Ch ${ch} (foundation: 3 per square + 1, plus ${t === 'b' ? 2 : 4} to start).`, null]);
+            if (t === 'b') txt = `${n} block${n > 1 ? 's' : ''}: dc in 4th ch from hook and next ${3 * n - 1} ch`;
+            else txt = `First space: dc in 8th ch from hook` + (n > 1 ? `, then ${n - 1} more space${n > 2 ? 's' : ''}: (ch 2, sk 2 ch, dc in next ch) × ${n - 1}` : '');
+          } else {
+            if (t === 'b') txt = `Ch 3 (counts as first dc), turn. ` + (n > 1 ? `${n} blocks: 3 dc each (${3 * n} dc)` : '1 block: 3 dc');
+            else txt = `Ch 5 (counts as dc + ch 2), turn, sk 2, dc in next dc` + (n > 1 ? `. ${n - 1} more space${n > 2 ? 's' : ''}: (ch 2, sk 2, dc in next dc) × ${n - 1}` : '');
+          }
+        } else if (t === 'b') {
+          txt = k === 0 ? `${n} block${n > 1 ? 's' : ''}: dc in next ${3 * n} ch` : (n > 1 ? `${n} blocks: 3 dc each (${3 * n} dc)` : '1 block: 3 dc');
+        } else {
+          txt = k === 0 ? `${n} space${n > 1 ? 's' : ''}: (ch 2, sk 2 ch, dc in next ch) × ${n}` : `${n} space${n > 1 ? 's' : ''}: (ch 2, sk 2, dc in next dc) × ${n}`;
+        }
+        // a block sitting on a space below: the 2 filler dc go into the ch-2 space
+        if (t === 'b' && k > 0) { let over = 0; for (let a = i0; a < i0 + n; a++) if (!blk(k - 1, cols[a])) over++; if (over) txt += over === n ? (n === 1 ? '. It sits over a space: 2 dc in the ch-2 space, then dc in the next dc' : '. All sit over spaces: 2 dc in each ch-2 space, then dc in the next dc') : `. ${over === 1 ? '1 of them sits over a space' : over + ' of them sit over spaces'}: put ${over === 1 ? 'its' : 'those'} 2 dc in the ch-2 space`; }
+        steps.push([t === 'b' ? 'd' : 's', txt, span(i0, n)]);
+        i0 += n;
+      });
+      steps.push(['s', k === 0 ? `${3 * W + 1} sts across. Turn.` : (k === H - 1 ? 'Last dc goes in the top of the turning ch. Fasten off.' : 'Last dc goes in the top of the turning ch.'), null]);
+      const nb = seq.filter(x => x === 'b').length;
+      out.push({color: yarn, steps, dc: 0, blocks: nb, spaces: W - nb, dir: rightToLeft ? 'right to left' : 'left to right'});
+    }
+    return out;
+  }
   // tapestry
   const H = p.grid.length, W = p.grid[0].length, out = [];
   for (let k = 0; k < H; k++) {
@@ -157,6 +202,7 @@ E.rows = (p, tech, opts) => {
 
 // ---------- sizing
 E.WEIGHTS = [
+  {id:'thread10', name:'Crochet thread size 10', hook:'1.75 mm', sts:36, rows:40},
   {id:'fingering', name:'Fingering (1)', hook:'2.75 mm', sts:28, rows:32},
   {id:'sport', name:'Sport (2)', hook:'3.5 mm', sts:24, rows:27},
   {id:'dk', name:'DK (3)', hook:'4 mm', sts:20, rows:23},
@@ -169,6 +215,7 @@ E.WEIGHTS = [
 E.gauge = (weightId, tech) => {
   const w = E.WEIGHTS.find(x => x.id === weightId) || E.WEIGHTS[3];
   if (tech === 'interlock') return {sts: +(w.sts/2).toFixed(1), rows: +(w.rows/2).toFixed(1)};
+  if (tech === 'filet') return {sts: +(w.sts/3).toFixed(1), rows: +(w.rows/2).toFixed(1)};
   if (tech === 'overlay' || tech === 'inset') return {sts: w.sts, rows: +(w.rows*1.1).toFixed(1)};
   return {sts: w.sts, rows: w.rows};
 };

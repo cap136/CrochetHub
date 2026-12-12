@@ -131,5 +131,28 @@ V.print = [
   { t: 'Pinch out on the preview, then Share it to save as a PDF.', svg: svg(340, 200, phone(80, 6, 180, 188, `${box(110, 50, 120, 120, 'var(--paper)')}${chart(['0110', '1001', '0110'], {}, { x: 134, y: 64, s: 18, nums: false })}${arrow(150, 130, 120, 160)}${arrow(190, 130, 220, 160)}${badge(82, 110, 3)}`)) }
 ];
 
+// ---------- Filet crochet
+// rows top-down, 'b' block / 'o' space; draws dc posts, ch-2 tops and filled blocks
+function filetFab(rows, o = {}) {
+  const s = o.s || 36, x0 = o.x || 40, y0 = o.y || 14, col = o.col || B, W = rows[0].length, H = rows.length;
+  let b = '';
+  rows.forEach((r, i) => { const y = y0 + i * s; [...r].forEach((t, j) => { const x = x0 + j * s;
+    if (t === 'b') { b += `<rect x="${x}" y="${y + 3}" width="${s}" height="${s - 6}" fill="${col}" opacity=".18"/>`; for (const dx of [s / 3, 2 * s / 3]) b += `<line x1="${x + dx}" y1="${y + 5}" x2="${x + dx}" y2="${y + s - 2}" stroke="${col}" stroke-width="5" stroke-linecap="round"/>`; }
+    b += `<path d="M${x} ${y + 3} q${s / 6} -5 ${s / 3} 0 t${s / 3} 0 t${s / 3} 0" fill="none" stroke="${col}" stroke-width="3.5" stroke-linecap="round"/>`;
+  }); for (let j = 0; j <= W; j++) { const x = x0 + j * s; b += `<line x1="${x}" y1="${y + 3}" x2="${x}" y2="${y + s - 2}" stroke="${col}" stroke-width="5" stroke-linecap="round"/>`; } });
+  (o.hl || []).forEach(([i, j, n]) => { b += ring(x0 + j * s, y0 + i * s, s * (n || 1), s); });
+  if (o.nums !== false) rows.forEach((r, i) => { b += txt(x0 - 12, y0 + i * s + s / 2 + 4, H - i, { fs: 11, c: MUT, a: 'end' }); });
+  return b;
+}
+V.filet = [
+  { t: 'Filet is a mesh of squares in one yarn. Filled squares (blocks) make the picture; open squares (spaces) are the background.', svg: svg(340, 180, `${filetFab(['obobo', 'bbobb', 'obobo'], { x: 70, y: 18 })}${txt(170, 170, 'blocks + spaces = the picture', { c: MUT, fs: 12 })}`) },
+  { t: 'Each square is a dc post plus 2 stitches. A block fills them with 2 dc. A space is ch 2, skipping 2. Neighbors share a post.', svg: svg(340, 170, `${filetFab(['bo'], { x: 110, y: 40, s: 56, nums: false })}${txt(138, 30, 'block', { b: 1 })}${txt(194, 30, 'space', { b: 1 })}${txt(138, 128, '2 dc + dc', { fs: 12, c: MUT })}${txt(194, 128, 'ch 2 + dc', { fs: 12, c: MUT })}${txt(170, 158, 'each row = 3 stitches per square + 1', { fs: 12, c: MUT })}`) },
+  { t: 'Foundation: chain 3 × squares + 1, plus 2 if Row 1 starts with a block (dc in 4th ch from hook) or plus 4 if it starts with a space (dc in 8th ch from hook).', svg: svg(340, 150, `${[...Array(14)].map((_, i) => `<ellipse cx="${50 + i * 17}" cy="80" rx="8" ry="5" fill="none" stroke="${B}" stroke-width="3"/>`).join('')}<line x1="${50 + 13 * 17 + 8}" y1="80" x2="${50 + 13 * 17 + 26}" y2="72" stroke="#999" stroke-width="4" stroke-linecap="round"/>${txt(50 + 13 * 17 + 30, 66, 'hook', { fs: 11, c: MUT })}${ring(50 + 6 * 17 - 9, 71, 18, 18)}${arrow(170, 40, 157, 66)}${txt(190, 34, 'space first: dc in 8th ch', { b: 1 })}${txt(170, 125, '3 squares: 3×3 + 1 + 4 = 14 ch', { fs: 12, c: MUT })}`) },
+  { t: 'Turn at the end of every row. Ch 3 starts a row that begins with a block (it counts as the first dc). Ch 5 starts a row that begins with a space (dc + ch 2).', svg: svg(340, 170, `${filetFab(['boo', 'obb'], { x: 90, y: 30, s: 44 })}<path d="M${90 + 3 * 44 + 6} ${30 + 44 + 30} q30 -20 0 -44" fill="none" stroke="${HI}" stroke-width="2.5"/>${txt(272, 82, 'turn', { b: 1 })}${txt(150, 22, 'Row 2 starts with a block: ch 3', { fs: 12, b: 1 })}`) },
+  { t: 'A block over a space: put the 2 dc into the ch-2 space, then dc in the next dc. A space over a block: ch 2, skip 2 dc, dc in the next dc.', svg: svg(340, 170, `${filetFab(['bo', 'ob'], { x: 110, y: 30, s: 56 })}${ring(110, 30, 56, 56)}${arrow(60, 26, 108, 60)}${txt(60, 18, '2 dc in ch-2 sp', { fs: 12, b: 1 })}`) },
+  { t: 'On the chart, a filled square is a block and an empty square is a space. Rows go up from the bottom and change direction each row.', svg: svg(340, 170, `${chart(['00100', '01110', '00100'], {}, { x: 30, y: 30, s: 26 })}${txt(95, 130, 'Chart', { b: 1 })}${arrow(175, 70, 200, 70)}${filetFab(['oobooo'.slice(0, 5), 'obbbo', 'oobooo'.slice(0, 5)], { x: 210, y: 30, s: 22, nums: false })}${txt(265, 130, 'Fabric', { b: 1 })}`) },
+  { t: 'To make your own: New filet design, pick a size and a starting shape, then draw. Mirror draws both halves; Add a border frames it.', svg: svg(340, 190, `${chart(['1111111', '1000001', '1001001', '1011101', '1001001', '1000001', '1111111'], {}, { x: 90, y: 14, s: 22, nums: false })}<line x1="${90 + 3.5 * 22}" y1="8" x2="${90 + 3.5 * 22}" y2="174" stroke="${HI}" stroke-width="2" stroke-dasharray="5 4"/>${txt(170, 186, 'mirror line', { fs: 12, c: MUT })}`) }
+];
+
 window.GuideViz = V;
 })();

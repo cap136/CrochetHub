@@ -7,7 +7,7 @@ const app = $('#app');
 const LS = 'crochetHub.v1';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid = () => 'p' + Math.random().toString(36).slice(2, 10);
-const TECH_KEYS = ['overlay', 'inset', 'interlock', 'tapestry'];
+const TECH_KEYS = ['overlay', 'inset', 'interlock', 'tapestry', 'filet'];
 
 // ---------------------------------------------------------------- state
 let S = { patterns: [], links: [], progress: {}, ui: {}, settings: { syncUrl: '', weight: 'worsted', lh: false }, t: {} };
@@ -134,6 +134,13 @@ function cellColor(p, tech, view) {
       return P[isB ? b : a];
     };
   }
+  if (tech === 'filet') {
+    const bg = E.filetBg(p), y = E.filetYarn(p);
+    const lum = h => { const v = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+    // light thread on a light chart would vanish: draw blocks dark enough to see
+    const blockHex = Math.abs(lum(P[y]) - lum(P[bg])) < .25 ? (lum(P[bg]) > .5 ? '#5b4a63' : '#f2ece4') : P[y];
+    return (r, c) => +p.grid[r][c] === bg ? P[bg] : blockHex;
+  }
   return (r, c) => P[+p.grid[r][c]];
 }
 function drawChart(cv, p, tech, cs, view, rowFrom, rowTo, hl) {
@@ -229,6 +236,7 @@ function render() {
   if (a === 'p' && pat(b)) return renderPattern(pat(b), c);
   if (a === 'new' && b === 'text') return renderText();
   if (a === 'new' && b === 'image') return renderImage();
+  if (a === 'new' && b === 'filet') return renderFilet();
   if (a === 'settings') return renderSettings();
   if (a === 'howto') return renderHowto(b);
   renderLibrary();
@@ -248,6 +256,7 @@ function renderLibrary() {
   <div class="row" style="margin:12px 0 18px">
     <a class="btn pri" href="#/new/text">New from text</a>
     <a class="btn" href="#/new/image">New from chart image</a>
+    <a class="btn" href="#/new/filet">New filet design</a>
     <button class="btn" type="button" id="blank">Blank grid</button>
   </div>
   <div class="lib" id="lib">${S.patterns.map(p => `
@@ -298,12 +307,14 @@ const TECH_NOTE = {
   overlay: 'Right side only, one color per row. Cut the yarn at the end of each row. sc = back loop only. dc = front loop of the matching stitch 2 rows below. First and last stitch: sc through both loops.',
   inset: 'Right side only, one color per row. sc = through both loops. "ch n, sk n" leaves gaps; the next row of the other color works its dc into those skipped stitches 2 rows below, in front of the chains. Best for designs without big solid areas; use overlay for those.',
   interlock: 'Two filet meshes (dc, ch 1 per square), one per color, woven together. Each chart row = one row of each mesh. Front = work that square in front of the other mesh; back = behind it. The back of the blanket shows the design mirrored with the colors swapped.',
-  tapestry: 'Change colors mid-row and carry the unused yarn inside your stitches. Every square can be any color in the palette.'
+  tapestry: 'Change colors mid-row and carry the unused yarn inside your stitches. Every square can be any color in the palette.',
+  filet: 'One yarn or thread. Every square is a dc plus 2 more stitches: a block fills them with 2 dc, a space is ch 2. Each row is 3 stitches per square plus 1. Turn at the end of every row; ch 3 starts a row that begins with a block, ch 5 a row that begins with a space.'
 };
 function techWarn(p, tech) {
   const n = p.palette.length;
   if (tech === 'interlock' && n > 2) return `Interlocking uses 2 colors. ${esc(p.palette[E.motifColor(p)].name)} is the motif; every other color becomes ${esc(p.palette[E.mainColor(p) === E.motifColor(p) ? 0 : E.mainColor(p)].name)}. Change the motif color in the Chart tab.`;
   if ((tech === 'overlay' || tech === 'inset') && n > 2) return `Mosaic shows 2 colors per row. ${esc(p.palette[E.motifColor(p)].name)} is the motif color on every other row; the background rows use each row's main color, so background colors become horizontal bands.`;
+  if (tech === 'filet' && n > 2) return `Filet uses one yarn. ${esc(p.palette[E.filetBg(p)].name)} squares are open spaces; every other color becomes a solid block. Change which color is open in the Chart tab.`;
   return '';
 }
 function renderPattern(p, tabArg) {
@@ -338,7 +349,8 @@ function tabWork(p, box) {
   const label = tech === 'interlock' ? `Chart row ${row.chartRow} · ${esc(P[row.color].name)} mesh` : `${esc(P[row.color].name)}${(tech === 'overlay' || tech === 'inset') ? (k % 2 ? ' (motif)' : ' (background)') : ''}`;
   const counts = tech === 'overlay' || tech === 'inset'
     ? (k === 0 ? `${p.grid[0].length} sc` : `${p.grid[0].length} sts: ${row.dc} dc${tech === 'inset' ? `, ${row.ch} ch-sk` : ''}, all in ${esc(P[row.color].name)}`)
-    : tech === 'tapestry' ? `${p.grid[0].length} sc in ${row.colors} color${row.colors > 1 ? 's' : ''}, working ${row.dir}` : `${p.grid[0].length} squares`;
+    : tech === 'tapestry' ? `${p.grid[0].length} sc in ${row.colors} color${row.colors > 1 ? 's' : ''}, working ${row.dir}`
+    : tech === 'filet' ? `${p.grid[0].length} squares (${p.grid[0].length * 3 + 1} sts): ${row.blocks} block${row.blocks === 1 ? '' : 's'}, ${row.spaces} space${row.spaces === 1 ? '' : 's'}, working ${row.dir}` : `${p.grid[0].length} squares`;
   box.innerHTML = `
   <div class="work">
     <div class="card rowcard">
@@ -398,9 +410,15 @@ function tabChart(p, box) {
   ${u.edit ? `<div class="card" style="margin-bottom:12px">
     <div class="pal" id="pal">${p.palette.map((c, i) => `<div class="swatch ${u.paint === i ? 'sel' : ''}" data-pi="${i}"><input type="color" value="${esc(c.hex)}" data-ci="${i}" aria-label="Change ${esc(c.name)}"><span class="nm" data-cn="${i}">${esc(c.name)}</span>${p.palette.length > 2 ? `<button class="x" type="button" data-cx="${i}" aria-label="Remove ${esc(c.name)}">×</button>` : ''}</div>`).join('')}
       <button class="btn sm" type="button" id="addc">Add color</button></div>
-    <div class="row" style="margin-top:10px"><button class="btn sm" type="button" id="undo">Undo last stroke</button></div>
+    <div class="row" style="margin-top:10px"><button class="btn sm" type="button" id="undo">Undo last stroke</button>
+      <label class="tg"><input type="checkbox" id="mir" ${u.mirror ? 'checked' : ''}> Mirror left and right</label>
+      <label class="tg"><input type="checkbox" id="mirv" ${u.mirrorV ? 'checked' : ''}> Mirror top and bottom</label>
+      <button class="btn sm" type="button" id="bord">Add a border</button>
+      ${tech === 'filet' ? '<button class="btn sm" type="button" id="inv">Swap blocks and spaces</button>' : ''}</div>
   </div>` : ''}
-  ${p.palette.length > 2 || isMos || tech === 'interlock' ? `<label class="field" style="max-width:320px;margin-bottom:10px">Motif color (mosaic and interlocking)
+  ${tech === 'filet' && p.palette.length >= 2 ? `<label class="field" style="max-width:320px;margin-bottom:10px">Open squares (spaces) are
+    <select id="fbg">${p.palette.map((c, i) => `<option value="${i}" ${E.filetBg(p) === i ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>` : ''}
+  ${(p.palette.length > 2 && tech !== 'filet') || isMos || tech === 'interlock' ? `<label class="field" style="max-width:320px;margin-bottom:10px">Motif color (mosaic and interlocking)
     <select id="motif">${p.palette.map((c, i) => `<option value="${i}" ${E.motifColor(p) === i ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>` : ''}
   <div class="chartwrap" id="cw"><canvas id="cv"></canvas></div>
   <p class="small"><a href="#/howto/chart">Reading the chart</a></p>`;
@@ -412,11 +430,14 @@ function tabChart(p, box) {
   const sv = $('#sv'); if (sv) sv.onchange = () => { u.sv = sv.checked; persist(); draw(); };
   const bk = $('#bk'); if (bk) bk.onchange = () => { u.back = bk.checked; persist(); draw(); };
   $('#ed').onchange = e => { u.edit = e.target.checked; persist(); tabChart(p, box); };
+  const fb = $('#fbg'); if (fb) fb.onchange = () => { p.fbg = +fb.value; touch(p); save(keyFor(p)); renderPattern(p); };
   const mo = $('#motif'); if (mo) mo.onchange = () => { p.b = +mo.value; p.dirty = true; p.mosaic = null; touch(p); save(keyFor(p)); renderPattern(p); };
   const cellAt = e => { const r = cv.getBoundingClientRect(), z = u.zoom || fit; return [Math.floor((e.clientY - r.top) / z), Math.floor((e.clientX - r.left) / z)]; };
   if (u.edit) {
     let painting = false, stroke = null;
-    const paint = e => { const [r, c] = cellAt(e); if (r < 0 || r >= H || c < 0 || c >= W) return; const row = p.grid[r]; if (+row[c] === u.paint) return; p.grid[r] = row.slice(0, c) + u.paint + row.slice(c + 1); draw(); };
+    const set1 = (r, c) => { const row = p.grid[r]; if (+row[c] === u.paint) return false; p.grid[r] = row.slice(0, c) + u.paint + row.slice(c + 1); return true; };
+    const paint = e => { const [r, c] = cellAt(e); if (r < 0 || r >= H || c < 0 || c >= W) return; let ch = set1(r, c);
+      if (u.mirror) ch = set1(r, W - 1 - c) || ch; if (u.mirrorV) ch = set1(H - 1 - r, c) || ch; if (u.mirror && u.mirrorV) ch = set1(H - 1 - r, W - 1 - c) || ch; if (ch) draw(); };
     cv.style.touchAction = 'none';
     cv.onpointerdown = e => { painting = true; stroke = p.grid.slice(); cv.setPointerCapture(e.pointerId); paint(e); };
     cv.onpointermove = e => { if (painting) paint(e); };
@@ -432,6 +453,10 @@ function tabChart(p, box) {
       toast('Color removed', () => { Object.assign(p, before); p.dirty = true; touch(p); save(keyFor(p)); renderPattern(p); });
     });
     $('#addc').onclick = () => { if (p.palette.length >= 10) { toast('Up to 10 colors'); return; } p.palette.push({ hex: '#888888', name: 'Color ' + (p.palette.length + 1) }); u.paint = p.palette.length - 1; touch(p); save(keyFor(p)); tabChart(p, box); };
+    $('#mir').onchange = e => { u.mirror = e.target.checked; persist(); };
+    $('#mirv').onchange = e => { u.mirrorV = e.target.checked; persist(); };
+    $('#bord').onclick = () => { const k = String(u.paint ?? 1), row = k.repeat(W + 2); editGrid(p, [row, ...p.grid.map(r => k + r + k), row], 'Border added in ' + p.palette[+k].name); };
+    const iv = $('#inv'); if (iv) iv.onclick = () => { const bg = E.filetBg(p), y = E.filetYarn(p); editGrid(p, p.grid.map(r => Array.from(r, ch => +ch === bg ? y : bg).join('')), 'Blocks and spaces swapped'); };
     $('#undo').onclick = () => { if (!paintUndo) { toast('Nothing to undo'); return; } p.grid = paintUndo; paintUndo = null; p.dirty = true; touch(p); memo.clear(); save(keyFor(p)); draw(); };
   } else {
     cv.onclick = e => {
@@ -449,7 +474,7 @@ function tabSize(p, box) {
   const wObj = E.WEIGHTS.find(w => w.id === wt) || E.WEIGHTS[3];
   const est = E.gauge(wt, tech);
   const g = (p.size.gauge && p.size.gauge[tech]) || est;
-  const unit = tech === 'interlock' ? 'squares' : 'stitches';
+  const unit = tech === 'interlock' || tech === 'filet' ? 'squares' : 'stitches';
   const win = W / g.sts * 4, hin = H / g.rows * 4;
   const fmt = v => v.toFixed(v < 10 ? 1 : 0);
   const bg = E.mainColor(p);
@@ -609,7 +634,7 @@ function renderText() {
     const p = { id: 'preview', grid, palette: [{ hex: t.bg, name: t.bgName }, { hex: t.fg, name: t.fgName }], b: 1, dirty: true };
     const W = grid[0].length, H = grid.length, g = E.gauge(t.weight, t.tech);
     $('#sz').textContent = `${(W / g.sts * 4).toFixed(0)} × ${(H / g.rows * 4).toFixed(0)} in`;
-    $('#szinfo').textContent = `${W} ${t.tech === 'interlock' ? 'squares' : 'stitches'} × ${H} rows in ${E.WEIGHTS.find(w => w.id === t.weight).name.toLowerCase()} yarn (estimate).`;
+    $('#szinfo').textContent = `${W} ${t.tech === 'interlock' || t.tech === 'filet' ? 'squares' : 'stitches'} × ${H} rows in ${E.WEIGHTS.find(w => w.id === t.weight).name.toLowerCase()} yarn (estimate).`;
     const cs = Math.max(2, Math.min(12, Math.floor(($('.preview').clientWidth - 40) / W)));
     memo.delete('preview|0|mosaic');
     const k = 'preview|' + Date.now(); p.v = Date.now();
@@ -625,6 +650,71 @@ function renderText() {
     const name = t.name.trim() || t.text.split('\n').join(' ').trim().slice(0, 40);
     const p = newPattern(name, grid, [{ hex: t.bg, name: t.bgName }, { hex: t.fg, name: t.fgName }], { b: 1, size: { weight: t.weight } });
     ui(p.id).tech = t.tech; persist(); textState = null; location.hash = '#/p/' + p.id;
+  };
+  upd();
+}
+
+// ---------------------------------------------------------------- filet maker
+const FILET_STARTS = [['blank', 'Blank mesh'], ['border', 'Border only'], ['diamond', 'Diamond'], ['heart', 'Heart'], ['check', 'Checkerboard'], ['stripes', 'Block stripes']];
+function filetStart(kind, W, H) {
+  const g = Array.from({ length: H }, () => Array(W).fill(0));
+  const cx = (W - 1) / 2, cy = (H - 1) / 2;
+  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+    const edge = r === 0 || c === 0 || r === H - 1 || c === W - 1;
+    let v = 0;
+    if (kind === 'border') v = edge;
+    if (kind === 'diamond') { const d = Math.abs(c - cx) / (W / 2 - 1) + Math.abs(r - cy) / (H / 2 - 1); v = edge || (d <= 1 && d > 0.62) || d < 0.18; }
+    if (kind === 'heart') { const x = (c - cx) / (W * 0.36), y = -(r - cy) / (H * 0.36) + 0.15; v = edge || Math.pow(x * x + y * y - 1, 3) - x * x * y * y * y <= 0; }
+    if (kind === 'check') v = edge || ((Math.floor((r - 1) / 3) + Math.floor((c - 1) / 3)) % 2 === 0 && !(r % 3 === 0 || c % 3 === 0));
+    if (kind === 'stripes') v = edge || (r % 4 === 2);
+    g[r][c] = v ? 1 : 0;
+  }
+  return g.map(r => r.join(''));
+}
+let filetState = null;
+function renderFilet() {
+  document.title = 'Filet design · Crochet Hub';
+  const t = filetState = filetState || { w: 31, h: 31, start: 'diamond', weight: 'thread10', thread: '#7b3f6e', threadName: 'Thread', space: '#fbf7f0', name: '' };
+  app.innerHTML = `
+  <h1>New filet design</h1>
+  <p class="small"><a href="#/howto/filet">How filet crochet works</a> · <button type="button" class="linkbtn" data-guide="filet">Keep the guide open while I work</button></p>
+  <div class="designer">
+    <div class="card" style="display:grid;gap:12px">
+      <div class="grid2">
+        <label class="field">Squares across<input id="fw" type="number" min="3" max="300" value="${t.w}" inputmode="numeric"></label>
+        <label class="field">Rows<input id="fh" type="number" min="3" max="300" value="${t.h}" inputmode="numeric"></label>
+      </div>
+      <label class="field">Start from<select id="fs">${FILET_STARTS.map(([v, n]) => `<option value="${v}" ${v === t.start ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      <label class="field">Thread or yarn<select id="fy">${E.WEIGHTS.map(w => `<option value="${w.id}" ${w.id === t.weight ? 'selected' : ''}>${w.name} · ${w.hook}</option>`).join('')}</select></label>
+      <div class="grid2">
+        <label class="swatch"><input type="color" id="ftc" value="${t.thread}" aria-label="Thread color"><span class="nm" id="ftn">${esc(t.threadName)}</span></label>
+      </div>
+      <label class="field">Pattern name<input id="fnm" value="${esc(t.name)}" placeholder="Filet design"></label>
+      <button class="btn pri" type="button" id="mk">Make pattern and start drawing</button>
+      <p class="small mut">You'll land in the Chart tab with drawing on. Tap or drag squares to fill blocks, turn on Mirror to draw both halves at once, and add a border with one tap. Or start from <a href="#/new/text">text</a> or a <a href="#/new/image">chart image</a> and pick Filet as the technique.</p>
+    </div>
+    <div><div class="row" style="margin-bottom:8px"><span class="big" id="sz"></span></div><p class="small mut" id="szinfo"></p><div class="preview"><canvas id="pv"></canvas></div></div>
+  </div>`;
+  let grid;
+  const pal = () => [{ hex: t.space, name: 'Space (open)' }, { hex: t.thread, name: t.threadName }];
+  const upd = () => {
+    t.w = Math.min(300, Math.max(3, Math.round(+$('#fw').value) || 31)); t.h = Math.min(300, Math.max(3, Math.round(+$('#fh').value) || 31));
+    t.start = $('#fs').value; t.weight = $('#fy').value; t.thread = $('#ftc').value; t.name = $('#fnm').value;
+    grid = filetStart(t.start, t.w, t.h);
+    const g = E.gauge(t.weight, 'filet'), win = t.w / g.sts * 4, hin = t.h / g.rows * 4;
+    $('#sz').textContent = `${win.toFixed(win < 10 ? 1 : 0)} × ${hin.toFixed(hin < 10 ? 1 : 0)} in`;
+    $('#szinfo').textContent = `${t.w} squares × ${t.h} rows · foundation chain about ${t.w * 3 + 3}–${t.w * 3 + 5} · ${t.w * 3 + 1} stitches per row (estimate; swatch to check).`;
+    const p = { id: 'filetprev', grid, palette: [{ hex: t.space, name: 'Space' }, { hex: '#4a3b52', name: 'Block' }], fbg: 0, v: Date.now() };
+    const cs = Math.max(3, Math.min(14, Math.floor(($('.preview').clientWidth - 40) / t.w)));
+    drawChart($('#pv'), p, 'filet', cs, {}, 0, t.h - 1, null);
+  };
+  $$('input,select', app).forEach(el => { el.addEventListener('input', upd); el.addEventListener('change', upd); });
+  editable($('#ftn'), v => { t.threadName = v; });
+  $('#mk').onclick = () => {
+    upd();
+    const p = newPattern(t.name.trim() || 'Filet design', grid, pal(), { fbg: 0, defaultTech: 'filet', size: { weight: t.weight } });
+    const u = ui(p.id); u.tech = 'filet'; u.tab = 'chart'; u.edit = true; u.paint = 1; u.mirror = true; persist(); filetState = null;
+    location.hash = '#/p/' + p.id + '/chart';
   };
   upd();
 }
@@ -748,6 +838,7 @@ const HOWTO = [
  ['inset','Inset mosaic',`<ul><li>Same chart and same row colors as overlay, worked from the right side only.</li><li><b>sc</b> = single crochet through both loops (not back loop only like overlay).</li><li><b>ch n, sk n</b> = chain that many and skip that many stitches. The next row of the other color works its dc into those skipped stitches 2 rows below, in front of the chains.</li><li>The back is neater than overlay, but it isn't the reversed picture.</li><li>Big solid areas turn into long chains, so overlay is easier for those.</li></ul>`],
  ['interlock','Interlocking',`<ul><li>Two filet meshes, one in each color (dc, ch 1 for each square), woven through each other. Each chart square is one mesh square.</li><li>Each chart row has two steps in the tracker: first one color's mesh, then the other's. <b>Front</b> = work that square in front of the other mesh. <b>Back</b> = work it behind.</li><li>The back of the blanket shows the design mirrored with the colors swapped, so words read correctly only on the front. Turn on Show the back in the Chart tab to see it.</li><li>Interlocking uses 2 colors. With more, the motif color (picked in the Chart tab) is one mesh and everything else is the other.</li><li>No odd-row rule here: designs come out exactly as drawn.</li><li><b>Getting started:</b> before Row 1, you set up the bottom edge so the two meshes are locked together. Crocheters do this a few different ways: some start with one row of sc in one color, others make two small mesh strips first. Crochet Hub's steps begin after that setup, so pick one starting method from a tutorial and use it once at the beginning: <a href="https://stitchesnscraps.com/tutorial-intermeshing-crochet-basics/" target="_blank" rel="noopener">Intermeshing crochet basics (sc starting edge)</a> or <a href="https://illhookyouup.blogspot.com/2013/08/a-beginners-guide-to-interlock-crochet.html" target="_blank" rel="noopener">A beginner's guide to interlock crochet</a>.</li></ul>`],
  ['tapestry','Tapestry / graphgan',`<ul><li>Change colors mid-row and carry the unused yarn inside your stitches. Every square can be any color in the palette.</li><li>Steps list each color and how many sc. A little swatch shows the color.</li><li>Turn each row (back and forth) is on by default; turn it off to work right side only.</li></ul>`],
+ ['filet','Filet crochet',`<ul><li><b>What it is:</b> a mesh of open squares (<b>spaces</b>) and filled squares (<b>blocks</b>), made in one yarn or thread. The picture comes from solid against open, not from color, so it shows best held up to light or over a contrasting background.</li><li><b>Every square</b> is a dc post plus 2 stitches across. A <b>block</b> fills those 2 with dc. A <b>space</b> is ch 2 with 2 stitches skipped. Squares share their posts, so a row is 3 stitches per square, plus 1.</li><li><b>Foundation chain:</b> 3 × squares + 1, then add 2 if Row 1 starts with a block (first dc goes in the 4th ch from the hook), or add 4 if it starts with a space (first dc goes in the 8th ch from the hook). The Work tab gives you the exact number.</li><li><b>Starting each row:</b> turn, then ch 3 (counts as the first dc) if the row starts with a block, or ch 5 (counts as dc + ch 2) if it starts with a space.</li><li><b>Block over a space:</b> work the 2 dc into the ch-2 space, then dc in the next dc. <b>Space over a block:</b> ch 2, skip 2 dc, dc in the next dc. The Work tab tells you when a block sits over a space.</li><li><b>Direction:</b> Row 1 is the bottom row. You turn every row, so Row 1 reads right to left, Row 2 left to right, and so on (flipped if you turn on Left-handed).</li><li><b>Thread or yarn:</b> size 10 crochet thread with a 1.75 mm hook is traditional for doilies, curtains and table runners. Worsted yarn makes big squares for blankets and wall hangings. Pick it in the Size tab to see the finished size.</li><li><b>Finishing:</b> wet-block it flat and pin it square. Filet stretches out of shape easily until it's blocked.</li></ul><h3>Making a filet pattern</h3><ul><li><b>New filet design</b> (Library, or Filet in the top bar): pick squares across and rows, choose a starting shape, and tap Make pattern. You land in the Chart tab with drawing on.</li><li><b>Drawing:</b> tap or drag to fill blocks. Pick the space color in the palette to erase. <b>Mirror left and right</b> draws both halves at once, which is how most filet designs are made. <b>Add a border</b> puts a row of blocks all the way around. <b>Swap blocks and spaces</b> turns the design inside out.</li><li><b>Words:</b> use <a href="#/new/text">Text</a> and choose Filet crochet as the technique.</li><li><b>Existing charts:</b> any pattern can switch to Filet at the top. With more than 2 colors, pick which color is open in the Chart tab; every other color becomes a block.</li><li>Leave at least one row of spaces or a border around the design so the edges hold their shape.</li></ul>`],
  ['chart','Reading the chart',`<ul><li>Row numbers count up from the bottom: Row 1 is the bottom row. Tap a row to jump to it in the Work tab.</li><li>In mosaic: <b>X</b> = a dc. <b>Dot</b> = a plain sc in that row's color; the square only looks like the other color because the next row's dc covers it. In inset, a <b>ring</b> = ch and skip.</li><li>Stitch view colors each row with the yarn you're holding, which helps when a chart looks confusing.</li><li>Edit design: pick a color, then tap or drag on the chart to paint. Tap a color's name to rename it; tap its swatch to change it. Undo last stroke takes back your last drag.</li><li>The motif color decides what the mosaic and interlocking versions treat as the design.</li></ul>`],
  ['sizing','Sizes and gauge',`<ul><li>Pick a yarn weight to see a suggested hook and an estimated gauge. Every size in Crochet Hub is an estimate until you swatch.</li><li>Make a 4-inch swatch in the technique you'll use, count stitches and rows, and type them in. The finished size updates.</li><li>Make it a certain size: type the width and height you want. Add background keeps the design the same and adds space around it. Scale design to fit makes the design bigger, then fills the rest.</li><li>Resize the chart: center it in an exact number of stitches (for a chain you already have), add or remove rows top and bottom, or scale it 2–4 times. Every change has Undo.</li><li>For mosaic, scaling by 3 keeps every block an odd number of rows, so letters stay crisp.</li></ul>`],
  ['text','Text to pattern',`<ul><li>Each line of text becomes a line of words. Block letters are built in and always available; the other fonts load from Google Fonts.</li><li>Letter height is in rows. Spacing and margins are in stitches and rows.</li><li>Thicker strokes and Detail only apply to the Google fonts. Script fonts need bigger letters (30+ rows) to stay readable.</li><li>For mosaic, try a few letter heights and margins. The count of adjusted squares updates as you go, and lower is cleaner.</li><li>Total width 0 fits the words. Type a number to set an exact width, like a chain you already have.</li></ul>`],
