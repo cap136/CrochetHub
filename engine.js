@@ -192,9 +192,11 @@ E.rows = (p, tech, opts) => {
     const seq = rightToLeft ? r.slice().reverse() : r;
     const rr = runs(seq);
     const steps = [];
-    if (k === 0) steps.push(['s', `With ${P[seq[0]].name}, ch ${W+1}. Sc in 2nd ch from hook to start.`, null]);
+    const st = p.stitch === 'hdc' ? 'hdc' : 'sc';
+    if (k === 0) steps.push(['s', st === 'hdc' ? `With ${P[seq[0]].name}, ch ${W+2}. Hdc in 3rd ch from hook to start (the 2 skipped ch don't count).` : `With ${P[seq[0]].name}, ch ${W+1}. Sc in 2nd ch from hook to start.`, null]);
+    else if (st === 'hdc') steps.push(['s', `Ch 2 (doesn't count as a stitch), turn. First hdc goes in the first stitch.`, null]);
     let i0 = 0; const colAt = i => rightToLeft ? W - 1 - i : i;
-    for (const [c,n] of rr) { const c1 = colAt(i0), c2 = colAt(i0+n-1); steps.push(['s', `${P[c].name} sc ${n}`, [Math.min(c1,c2), Math.max(c1,c2)], c]); i0 += n; }
+    for (const [c,n] of rr) { const c1 = colAt(i0), c2 = colAt(i0+n-1); steps.push(['s', `${P[c].name} ${st} ${n}`, [Math.min(c1,c2), Math.max(c1,c2)], c]); i0 += n; }
     out.push({color: seq[0], steps, dc: 0, dir: rightToLeft ? 'right to left' : 'left to right', colors: new Set(r).size});
   }
   return out;
@@ -212,8 +214,9 @@ E.WEIGHTS = [
   {id:'superbulky', name:'Super bulky (6)', hook:'9 mm', sts:8, rows:9}
 ];
 // default gauge per 4 in for a technique (estimate)
-E.gauge = (weightId, tech) => {
+E.gauge = (weightId, tech, p) => {
   const w = E.WEIGHTS.find(x => x.id === weightId) || E.WEIGHTS[3];
+  if (tech === 'tapestry' && p && p.stitch === 'hdc') return {sts: +(w.sts*0.875).toFixed(1), rows: +(w.rows*0.855).toFixed(1)};
   if (tech === 'interlock') return {sts: +(w.sts/2).toFixed(1), rows: +(w.rows/2).toFixed(1)};
   if (tech === 'filet') return {sts: +(w.sts/3).toFixed(1), rows: +(w.rows/2).toFixed(1)};
   if (tech === 'overlay' || tech === 'inset') return {sts: w.sts, rows: +(w.rows*1.1).toFixed(1)};

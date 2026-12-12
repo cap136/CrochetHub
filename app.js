@@ -472,7 +472,7 @@ function tabSize(p, box) {
   p.size = p.size || {};
   const wt = p.size.weight || S.settings.weight;
   const wObj = E.WEIGHTS.find(w => w.id === wt) || E.WEIGHTS[3];
-  const est = E.gauge(wt, tech);
+  const est = E.gauge(wt, tech, p);
   const g = (p.size.gauge && p.size.gauge[tech]) || est;
   const unit = tech === 'interlock' || tech === 'filet' ? 'squares' : 'stitches';
   const win = W / g.sts * 4, hin = H / g.rows * 4;
