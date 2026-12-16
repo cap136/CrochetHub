@@ -38,6 +38,7 @@ function valueFor(key) {
   if (key === 'index') return { _t: S.t[key], data: S.patterns.map(p => p.id) };
   if (key === 'links') return { _t: S.t[key], data: S.links };
   if (key === 'progress') return { _t: S.t[key], data: S.progress };
+  if (key === 'stitches') return { _t: S.t[key], data: SB() };
   if (key === 'prefs') return { _t: S.t[key], data: { weight: S.settings.weight, lh: S.settings.lh, guide: S.settings.guide && { open: S.settings.guide.open, min: S.settings.guide.min, sec: S.settings.guide.sec } } };
   return null;
 }
@@ -71,6 +72,7 @@ async function pull(showToast) {
         if (i >= 0) S.patterns[i] = v.data; else S.patterns.push(v.data);
       } else if (key === 'links') S.links = v.data;
       else if (key === 'progress') S.progress = v.data;
+      else if (key === 'stitches') S.stitches = v.data;
       else if (key === 'prefs') { const gd = v.data.guide; delete v.data.guide; Object.assign(S.settings, v.data); if (gd) Object.assign(G(), gd); }
       else if (key === 'index') {
         const order = v.data;
@@ -205,16 +207,16 @@ function sortable(container, itemSel, onDone) {
   $$('.handle', container).forEach(h => {
     h.addEventListener('pointerdown', ev => {
       const item = h.closest(itemSel); if (!item) return;
-      ev.preventDefault(); h.setPointerCapture(ev.pointerId); item.classList.add('dragging');
+      ev.preventDefault(); item.classList.add('dragging');
       const move = e => {
         const el = document.elementFromPoint(e.clientX, e.clientY); const over = el && el.closest(itemSel);
         if (!over || over === item || over.parentNode !== container) return;
         const r = over.getBoundingClientRect();
-        const after = container.classList.contains('lib') ? (e.clientX > r.left + r.width / 2 || e.clientY > r.bottom) : e.clientY > r.top + r.height / 2;
+        const after = (container.classList.contains('lib') || container.classList.contains('bank')) ? (e.clientX > r.left + r.width / 2 || e.clientY > r.bottom) : e.clientY > r.top + r.height / 2;
         container.insertBefore(item, after ? over.nextSibling : over);
       };
-      const up = () => { item.classList.remove('dragging'); h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); onDone($$(itemSel, container).map(x => x.dataset.id)); };
-      h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+      const up = () => { item.classList.remove('dragging'); window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); onDone($$(itemSel, container).map(x => x.dataset.id)); };
+      window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
     });
   });
 }
@@ -239,6 +241,7 @@ function render() {
   if (a === 'new' && b === 'filet') return renderFilet();
   if (a === 'settings') return renderSettings();
   if (a === 'howto') return renderHowto(b);
+  if (a === 'stitches') return b && stitch(b) ? renderStitch(stitch(b)) : renderStitches();
   renderLibrary();
 }
 
@@ -815,14 +818,14 @@ function renderSettings() {
     if (!v) { syncState('', 'Sync is off'); $('#sst').textContent = 'Sync is off.'; return; }
     $('#sst').textContent = 'Connecting…';
     const ok = await pull(false);
-    if (ok) { S.patterns.forEach(p => pending.add(keyFor(p))); ['index', 'links', 'progress', 'prefs'].forEach(k => pending.add(k)); await push(); $('#sst').textContent = 'Connected. Everything on this device is saved to your sheet.'; }
+    if (ok) { S.patterns.forEach(p => pending.add(keyFor(p))); ['index', 'links', 'progress', 'prefs', 'stitches'].forEach(k => pending.add(k)); await push(); $('#sst').textContent = 'Connected. Everything on this device is saved to your sheet.'; }
     else $('#sst').textContent = 'Couldn\'t reach that link. Check that Who has access is set to Anyone, then copy the link again.';
   };
   $('#now').onclick = async () => { await push(); await pull(true); };
   $('#dw').onchange = e => { S.settings.weight = e.target.value; save('prefs'); };
   $('#dlh').onchange = e => { S.settings.lh = e.target.checked; memo.clear(); save('prefs'); };
-  $('#exp').onclick = () => { const blob = new Blob([JSON.stringify({ patterns: S.patterns, links: S.links, progress: S.progress }, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'crochet-hub-backup.json'; a.click(); };
-  $('#imp').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const d = JSON.parse(t); (d.patterns || []).forEach(p => { if (!pat(p.id)) S.patterns.push(p); pending.add(keyFor(p)); }); S.links = S.links.concat((d.links || []).filter(l => !S.links.some(x => x.id === l.id))); Object.assign(S.progress, d.progress || {}); save('index', 'links', 'progress'); toast('Backup restored'); } catch (err) { toast('That file isn\'t a Crochet Hub backup'); } }); };
+  $('#exp').onclick = () => { const blob = new Blob([JSON.stringify({ patterns: S.patterns, links: S.links, progress: S.progress, stitches: SB() }, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'crochet-hub-backup.json'; a.click(); };
+  $('#imp').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const d = JSON.parse(t); (d.patterns || []).forEach(p => { if (!pat(p.id)) S.patterns.push(p); pending.add(keyFor(p)); }); S.links = S.links.concat((d.links || []).filter(l => !S.links.some(x => x.id === l.id))); Object.assign(S.progress, d.progress || {}); if (d.stitches) { const m = SB(); m.custom = m.custom.concat((d.stitches.custom || []).filter(c => !m.custom.some(x => x.id === c.id))); m.ed = Object.assign({}, d.stitches.ed, m.ed); } save('index', 'links', 'progress', 'stitches'); toast('Backup restored'); } catch (err) { toast('That file isn\'t a Crochet Hub backup'); } }); };
   $('#seed').onclick = async () => { const n = await seed(true); toast(n ? `Added ${n} starter patterns` : 'The starter patterns are already here'); };
 }
 
@@ -840,6 +843,7 @@ const HOWTO = [
  ['tapestry','Tapestry / graphgan',`<ul><li>Change colors mid-row and carry the unused yarn inside your stitches. Every square can be any color in the palette.</li><li>Steps list each color and how many sc. A little swatch shows the color.</li><li>Turn each row (back and forth) is on by default; turn it off to work right side only.</li></ul>`],
  ['filet','Filet crochet',`<ul><li><b>What it is:</b> a mesh of open squares (<b>spaces</b>) and filled squares (<b>blocks</b>), made in one yarn or thread. The picture comes from solid against open, not from color, so it shows best held up to light or over a contrasting background.</li><li><b>Every square</b> is a dc post plus 2 stitches across. A <b>block</b> fills those 2 with dc. A <b>space</b> is ch 2 with 2 stitches skipped. Squares share their posts, so a row is 3 stitches per square, plus 1.</li><li><b>Foundation chain:</b> 3 × squares + 1, then add 2 if Row 1 starts with a block (first dc goes in the 4th ch from the hook), or add 4 if it starts with a space (first dc goes in the 8th ch from the hook). The Work tab gives you the exact number.</li><li><b>Starting each row:</b> turn, then ch 3 (counts as the first dc) if the row starts with a block, or ch 5 (counts as dc + ch 2) if it starts with a space.</li><li><b>Block over a space:</b> work the 2 dc into the ch-2 space, then dc in the next dc. <b>Space over a block:</b> ch 2, skip 2 dc, dc in the next dc. The Work tab tells you when a block sits over a space.</li><li><b>Direction:</b> Row 1 is the bottom row. You turn every row, so Row 1 reads right to left, Row 2 left to right, and so on (flipped if you turn on Left-handed).</li><li><b>Thread or yarn:</b> size 10 crochet thread with a 1.75 mm hook is traditional for doilies, curtains and table runners. Worsted yarn makes big squares for blankets and wall hangings. Pick it in the Size tab to see the finished size.</li><li><b>Finishing:</b> wet-block it flat and pin it square. Filet stretches out of shape easily until it's blocked.</li></ul><h3>Making a filet pattern</h3><ul><li><b>New filet design</b> (Library, or Filet in the top bar): pick squares across and rows, choose a starting shape, and tap Make pattern. You land in the Chart tab with drawing on.</li><li><b>Drawing:</b> tap or drag to fill blocks. Pick the space color in the palette to erase. <b>Mirror left and right</b> draws both halves at once, which is how most filet designs are made. <b>Add a border</b> puts a row of blocks all the way around. <b>Swap blocks and spaces</b> turns the design inside out.</li><li><b>Words:</b> use <a href="#/new/text">Text</a> and choose Filet crochet as the technique.</li><li><b>Existing charts:</b> any pattern can switch to Filet at the top. With more than 2 colors, pick which color is open in the Chart tab; every other color becomes a block.</li><li>Leave at least one row of spaces or a border around the design so the edges hold their shape.</li></ul>`],
  ['chart','Reading the chart',`<ul><li>Row numbers count up from the bottom: Row 1 is the bottom row. Tap a row to jump to it in the Work tab.</li><li>In mosaic: <b>X</b> = a dc. <b>Dot</b> = a plain sc in that row's color; the square only looks like the other color because the next row's dc covers it. In inset, a <b>ring</b> = ch and skip.</li><li>Stitch view colors each row with the yarn you're holding, which helps when a chart looks confusing.</li><li>Edit design: pick a color, then tap or drag on the chart to paint. Tap a color's name to rename it; tap its swatch to change it. Undo last stroke takes back your last drag.</li><li>The motif color decides what the mosaic and interlocking versions treat as the design.</li></ul>`],
+ ['stitchbank','Stitch bank',`<ul><li>The <a href="#/stitches">Stitch bank</a> holds special stitches you'll see as symbols on overlay mosaic charts. Tap one for a picture of each step.</li><li>Search by name, or pick tags to narrow it down.</li><li>Left-handed switches the pictures and the steps.</li><li>Tap a name to rename it, drag ⋮⋮ to reorder, × to remove (with Undo). Add a stitch puts your own in the bank.</li><li>Read while I work keeps a stitch open in the small window while you crochet.</li></ul>`],
  ['sizing','Sizes and gauge',`<ul><li>Pick a yarn weight to see a suggested hook and an estimated gauge. Every size in Crochet Hub is an estimate until you swatch.</li><li>Make a 4-inch swatch in the technique you'll use, count stitches and rows, and type them in. The finished size updates.</li><li>Make it a certain size: type the width and height you want. Add background keeps the design the same and adds space around it. Scale design to fit makes the design bigger, then fills the rest.</li><li>Resize the chart: center it in an exact number of stitches (for a chain you already have), add or remove rows top and bottom, or scale it 2–4 times. Every change has Undo.</li><li>For mosaic, scaling by 3 keeps every block an odd number of rows, so letters stay crisp.</li></ul>`],
  ['text','Text to pattern',`<ul><li>Each line of text becomes a line of words. Block letters are built in and always available; the other fonts load from Google Fonts.</li><li>Letter height is in rows. Spacing and margins are in stitches and rows.</li><li>Thicker strokes and Detail only apply to the Google fonts. Script fonts need bigger letters (30+ rows) to stay readable.</li><li>For mosaic, try a few letter heights and margins. The count of adjusted squares updates as you go, and lower is cleaner.</li><li>Total width 0 fits the words. Type a number to set an exact width, like a chain you already have.</li></ul>`],
  ['image','Chart images',`<ul><li>Use a screenshot of a pixel or bead chart where every square is the same size. Crop out labels and toolbars first for the best result.</li><li>It guesses squares across and down from the grid lines. If the preview looks stretched or doubled, fix those two numbers.</li><li>Colors: pick how many colors the chart really has. Rename and fix colors or squares in the Chart tab after.</li></ul>`],
@@ -876,6 +880,100 @@ function renderHowto(sec) {
   if (sec) { const el = $('#h-' + sec); if (el) setTimeout(() => el.scrollIntoView({ block: 'start' }), 0); }
 }
 
+// ---------------------------------------------------------------- stitch bank
+// built-in stitches live in stitches.js; your names, notes, tags, order and own stitches save here and sync as one item
+const BANK = window.StitchBank;
+const SB = () => { const d = S.stitches = S.stitches || {}; d.ed = d.ed || {}; d.custom = d.custom || []; d.hidden = d.hidden || []; d.order = d.order || []; return d; };
+const sbUI = { q: '', tags: [] };
+function stitch(id) {
+  const d = SB(), base = BANK.list.find(x => x.id === id) || d.custom.find(x => x.id === id); if (!base) return null;
+  const s = Object.assign({ tags: base.g ? [BANK.groups[base.g]] : [], notes: '' }, base, d.ed[id]); s.own = !base.g; return s;
+}
+function stitchList() {
+  const d = SB(), ids = BANK.list.map(x => x.id).concat(d.custom.map(x => x.id)), pos = id => { const i = d.order.indexOf(id); return i < 0 ? 1e6 + ids.indexOf(id) : i; };
+  return ids.filter(id => !d.hidden.includes(id)).sort((a, b) => pos(a) - pos(b)).map(stitch);
+}
+const setStitch = (id, o) => { const d = SB(); d.ed[id] = Object.assign({}, d.ed[id], o); save('stitches'); };
+const symOf = s => s.own ? BANK.symbol(s.symText ? s.symText.split('\n').map(r => r.trim().split(/\s+/)) : [['?']]) : BANK.symbol(s.sym);
+const allTags = () => Array.from(new Set(Object.values(BANK.groups).concat(stitchList().flatMap(s => s.tags)))).filter(Boolean);
+function stitchFrames(s) {
+  if (!s.own) return BANK.steps(s, S.settings.lh);
+  return [];
+}
+function stitchViz(s) {
+  const fr = stitchFrames(s), k = 'st:' + s.id;
+  if (!fr.length) { const l = (s.stepText || '').split('\n').filter(x => x.trim()); return l.length ? `<ol>${l.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : ''; }
+  window.GuideViz[k] = fr; return vizHtml(k);
+}
+const tagMenu = (id, label, on) => `<details class="tagdd" data-dd="${id}"><summary class="btn sm">${esc(label)}</summary><div class="tagpop">${allTags().map(t => `<label class="tg"><input type="checkbox" value="${esc(t)}" ${on.includes(t) ? 'checked' : ''}> ${esc(t)}</label>`).join('')}${id === 'edit' ? '<input class="tagnew" placeholder="New tag, then tap off" aria-label="New tag">' : ''}</div></details>`;
+document.addEventListener('click', e => $$('.tagdd[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }));
+
+function renderStitches() {
+  document.title = 'Stitch bank · Crochet Hub';
+  app.innerHTML = `<h1>Stitch bank</h1>
+  <p class="small mut" style="max-width:820px">Special stitches for overlay mosaic charts. Tap one to see it step by step. Here, sc is in the back loop only and dc is in the front loop 2 rows below, the same as <a href="#/howto/overlay">overlay mosaic</a>.</p>
+  <div class="row" style="margin:10px 0 14px"><input id="sq" type="search" class="sinput" placeholder="Search stitches" aria-label="Search stitches" value="${esc(sbUI.q)}">
+    ${tagMenu('filter', sbUI.tags.length ? `Tags (${sbUI.tags.length})` : 'Tags', sbUI.tags)}
+    <label class="tg"><input type="checkbox" id="slh" ${S.settings.lh ? 'checked' : ''}> Left-handed</label>
+    <button class="btn sm" type="button" id="sadd">Add a stitch</button>
+    ${SB().hidden.length ? `<button class="btn sm" type="button" id="sback">Bring back removed (${SB().hidden.length})</button>` : ''}</div>
+  <div class="bank" id="bank"></div>`;
+  const draw = () => {
+    const q = sbUI.q.trim().toLowerCase();
+    const list = stitchList().filter(s => (!sbUI.tags.length || s.tags.some(t => sbUI.tags.includes(t))) && (!q || [s.name, s.sum, s.notes, s.stepText, s.tags.join(' ')].join(' ').toLowerCase().includes(q)));
+    $('#bank').innerHTML = list.map(s => `<article class="scard" data-id="${esc(s.id)}"><a class="ssym" href="#/stitches/${esc(s.id)}" aria-label="Open ${esc(s.name)}">${symOf(s)}</a>
+      <div class="smeta"><span class="nm" data-sname="${esc(s.id)}">${esc(s.name)}</span><span class="small mut">${esc(s.sum || '')}</span><a class="small" href="#/stitches/${esc(s.id)}">See the steps</a></div>
+      <div class="stools"><span class="handle" aria-label="Drag to reorder" title="Drag to reorder">⋮⋮</span><button class="x" type="button" data-sdel="${esc(s.id)}" aria-label="Remove ${esc(s.name)}">×</button></div></article>`).join('') || '<p class="note">No stitches match. Clear the search or the tags.</p>';
+    $$('[data-sname]').forEach(el => editable(el, v => setStitch(el.dataset.sname, { name: v })));
+    $$('[data-sdel]').forEach(b => b.onclick = () => removeStitch(b.dataset.sdel));
+    sortable($('#bank'), '.scard', ids => {
+      const full = stitchList().map(s => s.id), slots = full.map((id, i) => ids.includes(id) ? i : -1).filter(i => i >= 0);
+      slots.forEach((i, n) => { full[i] = ids[n]; }); SB().order = full; save('stitches');
+    });
+  };
+  draw();
+  $('#sq').oninput = e => { sbUI.q = e.target.value; draw(); };
+  $$('[data-dd=filter] input').forEach(i => i.onchange = () => { sbUI.tags = $$('[data-dd=filter] input:checked').map(x => x.value); $('[data-dd=filter] summary').textContent = sbUI.tags.length ? `Tags (${sbUI.tags.length})` : 'Tags'; draw(); });
+  $('#slh').onchange = e => { S.settings.lh = e.target.checked; memo.clear(); save('prefs'); renderGuide(); };
+  $('#sadd').onclick = () => { const c = { id: 's' + uid(), name: 'New stitch', symText: '', stepText: '', sum: '' }; SB().custom.push(c); save('stitches'); location.hash = '#/stitches/' + c.id; };
+  if ($('#sback')) $('#sback').onclick = () => { SB().hidden = []; save('stitches'); renderStitches(); };
+}
+function removeStitch(id) {
+  const s = stitch(id), d = SB(); d.hidden.push(id); save('stitches');
+  if (nav()[1] === id) location.hash = '#/stitches'; else renderStitches();
+  toast(`Removed ${s.name}`, () => { d.hidden = SB().hidden = SB().hidden.filter(x => x !== id); save('stitches'); render(); });
+}
+function renderStitch(s) {
+  document.title = s.name + ' · Stitch bank';
+  const list = stitchList(), i = list.findIndex(x => x.id === s.id), pv = list[i - 1], nx = list[i + 1], fr = stitchFrames(s);
+  app.innerHTML = `<div class="phead"><a class="btn sm" href="#/stitches">Stitch bank</a><h1 id="snm">${esc(s.name)}</h1><button class="x" type="button" id="sdel" aria-label="Remove ${esc(s.name)}">×</button></div>
+  <div class="row small" style="margin:8px 0 14px"><label class="tg"><input type="checkbox" id="slh" ${S.settings.lh ? 'checked' : ''}> Left-handed</label><button class="btn sm" type="button" data-guide="st:${esc(s.id)}">Read while I work</button>
+    ${tagMenu('edit', s.tags.length ? s.tags.join(', ') : 'Add tags', s.tags)}</div>
+  <div class="sdetail">
+    <section class="card"><h2 style="margin-top:0">On the chart</h2><div class="ssym big">${symOf(s)}</div>
+      ${s.own ? `<label class="field">Chart symbol: one character per square with spaces between, new line for a second row<textarea id="ssy" style="min-height:64px" placeholder="/ 2">${esc(s.symText)}</textarea></label>
+      <label class="field" style="margin-top:10px">What it is<textarea id="ssu" style="min-height:64px">${esc(s.sum)}</textarea></label>`
+      : `<p>${esc(s.sum)}</p>${s.bob ? '<p class="small mut">Your pages don\'t show a chart symbol for this one, so the oval is just a stand-in.</p>' : ''}${s.back ? `<p class="small mut">On the back, ${s.back} stitch${s.back > 1 ? 'es get' : ' gets'} skipped.</p>` : ''}
+      ${s.fix ? `<p class="note small">${esc(s.fix)}</p>` : ''}<p class="small mut">Page ${s.pg} in your book's Special Stitches section.</p>`}</section>
+    <section class="card"><h2 style="margin-top:0">Steps</h2>
+      ${s.own ? `<label class="field">One step per line<textarea id="sst2" style="min-height:160px">${esc(s.stepText)}</textarea></label>` : `${stitchViz(s)}<ol>${fr.map(f => `<li>${esc(f.t)}</li>`).join('')}</ol>`}</section>
+    <section class="card"><h2 style="margin-top:0">Your notes</h2><label class="field"><textarea id="snt" aria-label="Your notes" placeholder="Saves when you tap off">${esc(s.notes)}</textarea></label></section>
+  </div>
+  <div class="row" style="margin-top:14px;justify-content:space-between">${pv ? `<a class="btn sm" href="#/stitches/${esc(pv.id)}">Previous: ${esc(pv.name)}</a>` : '<span></span>'}${nx ? `<a class="btn sm" href="#/stitches/${esc(nx.id)}">Next: ${esc(nx.name)}</a>` : ''}</div>`;
+  editable($('#snm'), v => setStitch(s.id, { name: v }));
+  $('#sdel').onclick = () => removeStitch(s.id);
+  $('#slh').onchange = e => { S.settings.lh = e.target.checked; memo.clear(); save('prefs'); renderStitch(stitch(s.id)); renderGuide(); };
+  const bind = (sel, k) => { const el = $(sel); if (el) el.onchange = () => { setStitch(s.id, { [k]: el.value }); if (k === 'symText') $('.ssym.big').innerHTML = symOf(stitch(s.id)); }; };
+  bind('#snt', 'notes'); bind('#ssy', 'symText'); bind('#ssu', 'sum'); bind('#sst2', 'stepText');
+  const dd = $('[data-dd=edit]');
+  dd.addEventListener('change', e => {
+    let tags = $$('input:checked', dd).map(x => x.value);
+    if (e.target.classList.contains('tagnew')) { const v = e.target.value.trim(); if (!v) return; const same = allTags().find(t => t.toLowerCase() === v.toLowerCase()) || v; if (!tags.includes(same)) tags.push(same); }
+    setStitch(s.id, { tags });
+    if (e.target.classList.contains('tagnew')) renderStitch(stitch(s.id)); else $('summary', dd).textContent = tags.length ? tags.join(', ') : 'Add tags';
+  });
+}
+
 // ----- floating guide window: drag by the top bar, resize from the corner, shrink to a tab; saves with your settings
 const G = () => (S.settings.guide = Object.assign({ open: false, min: false, sec: 'start' }, S.settings.guide || {}));
 let pipWin = null;
@@ -886,10 +984,11 @@ function guideDefaults(g) {
   g.x = Math.min(Math.max(4, g.x), vw - g.w - 4); g.y = Math.min(Math.max(4, g.y), vh - 48);
 }
 function guideInner(g, inPip) {
-  const cur = HOWTO.find(h => h[0] === g.sec) || HOWTO[0];
-  return `<div class="ghead"><select id="gsec" aria-label="Guide topic">${HOWTO.map(([id, t]) => `<option value="${id}" ${id === cur[0] ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
+  const sts = stitchList(), hit = /^st:/.test(g.sec) && stitch(g.sec.slice(3));
+  const cur = hit ? [g.sec, hit.name, ''] : HOWTO.find(h => h[0] === g.sec) || HOWTO[0];
+  return `<div class="ghead"><select id="gsec" aria-label="Guide topic">${HOWTO.map(([id, t]) => `<option value="${id}" ${id === cur[0] ? 'selected' : ''}>${esc(t)}</option>`).join('')}<optgroup label="Stitch bank">${sts.map(x => `<option value="st:${esc(x.id)}" ${'st:' + x.id === cur[0] ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup></select>
     ${inPip ? '' : `${'documentPictureInPicture' in window ? '<button type="button" class="gbtn" id="gpip" title="Open in its own window that stays on top">Pop out</button>' : ''}<button type="button" class="gbtn" id="gmin" title="Shrink to a tab" aria-label="Shrink">–</button><button type="button" class="gbtn" id="gx" title="Close" aria-label="Close">×</button>`}</div>
-    <div class="gbody">${vizHtml(cur[0])}${cur[2]}<p class="small"><a href="#/howto/${cur[0]}">Open on the How to page</a></p></div>${inPip ? '' : '<div class="gsize" title="Drag to resize" aria-hidden="true"></div>'}`;
+    <div class="gbody">${hit ? `<div class="ssym">${symOf(hit)}</div>${stitchViz(hit)}${hit.notes ? `<p class="pre">${esc(hit.notes)}</p>` : ''}<p class="small"><a href="#/stitches/${esc(hit.id)}">Open in the Stitch bank</a></p>` : `${vizHtml(cur[0])}${cur[2]}<p class="small"><a href="#/howto/${cur[0]}">Open on the How to page</a></p>`}</div>${inPip ? '' : '<div class="gsize" title="Drag to resize" aria-hidden="true"></div>'}`;
 }
 function saveGuide() { save('prefs'); }
 function renderGuide() {
