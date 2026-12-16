@@ -100,6 +100,51 @@ function finishMosaic(m){
   return m;
 }
 
+// ---------- special stitches (overlay): smooth stepped edges with stitches from the Stitch bank
+// Returns per row k a list of {c1,c2,id,dir,els}. els: {sc:col} or {b:base col, t:top col}. Only used when p.special is on.
+// Where a color gains 1 or 2 columns on a slant, its last dc becomes 2 or 3 dc in one stitch. Where a thin line shifts over, it becomes a diagonal.
+E.segs = (p, m) => {
+  if (!p.special) return null;
+  if (m.segs) return m.segs;
+  const {H,W} = m, out = Array.from({length:H}, () => []);
+  const isDc = (k,j) => k >= 2 && k < H && j > 0 && j < W-1 && m.off(k-1,j);
+  const open = (k,j) => j > 0 && j < W-1 && !m.off(k,j) && !isDc(k,j);
+  // columns gained past the edge at column j going in direction d, 0 if none, 9 if it runs on or meets another run
+  const gain = (k,j,d) => { let e = 0; while (e < 4 && open(k, j + d*(e+1))) e++; if (e > 2) return 9; const q = j + d*(e+1); return q <= 0 || q >= W-1 || isDc(k,q) ? 9 : e; };
+  const end = (k,j,d) => { if (!isDc(k,j)) return null; while (isDc(k,j+d)) j += d; return j; };
+  const slant = (k,j,d,e) => { // the same edge keeps moving the same way in the row pair above or below
+    const up = end(k+2, j + d*e, d); if (up === j + d*e) { const g = gain(k+2, up, d); if (g === 1 || g === 2) return true; }
+    for (const q of [1,2]) { const lo = end(k-2, j - d*q, d); if (lo === j - d*q && gain(k-2, lo, d) === q) return true; }
+    return false;
+  };
+  for (let k = 2; k < H-1; k++) {
+    const used = new Set(), add = g => { for (let c = g.c1; c <= g.c2; c++) if (used.has(c)) return; for (let c = g.c1; c <= g.c2; c++) used.add(c); out[k].push(g); };
+    for (let a = 1; a < W-1; a++) {
+      if (!isDc(k,a)) continue;
+      const b = end(k,a,1), n = b - a + 1, eR = gain(k,b,1), eL = gain(k,a,-1);
+      const R = (eR === 1 || eR === 2) && slant(k,b,1,eR) ? eR : 0, Lf = (eL === 1 || eL === 2) && slant(k,a,-1,eL) ? eL : 0;
+      const moved = d => n <= 2 && isDc(k+2,a+d) && end(k+2,a+d,-1) === a+d && end(k+2,a+d,1) === b+d;
+      if (eR === 1 && eL === 0 && moved(1)) add({c1:a, c2:b+1, id: n === 1 ? 'diagonal-down' : 'double-diagonal-down', n, dir:1, els:[{sc:a}, ...Array.from({length:n}, (_,i) => ({b:a+i, t:a+i+1}))]});
+      else if (eL === 1 && eR === 0 && moved(-1)) add({c1:a-1, c2:b, id: n === 1 ? 'diagonal-up' : 'double-diagonal-up', n, dir:-1, els:[{sc:b}, ...Array.from({length:n}, (_,i) => ({b:a+i, t:a+i-1}))]});
+      else if (n === 1 && R === 1 && Lf === 1) add({c1:a-1, c2:a+1, id:'three-dc-skip-both', n:3, dir:0, els:[{b:a,t:a-1},{b:a,t:a},{b:a,t:a+1}]});
+      else {
+        if (R) add({c1:b, c2:b+R, id: R === 1 ? 'two-dc-skip-before' : 'three-dc-skip-two-before', n:R+1, dir:1, els:Array.from({length:R+1}, (_,i) => ({b, t:b+i}))});
+        if (Lf) add({c1:a-Lf, c2:a, id: Lf === 1 ? 'two-dc-skip-after' : 'three-dc-skip-two-after', n:Lf+1, dir:-1, els:Array.from({length:Lf+1}, (_,i) => ({b:a, t:a-i}))});
+      }
+      a = b;
+    }
+  }
+  return (m.segs = out);
+};
+// written directions for one special stitch. first = the side you reach first is the side it leans toward
+E.segText = (g, lh) => {
+  const toward = lh ? g.dir < 0 : g.dir > 0; // reach the leaning side first
+  if (g.id === 'three-dc-skip-both') return 'sk 1, 3 dc in next st, sk 1';
+  if (/diagonal/.test(g.id)) return toward ? `sk 1, ${g.n === 1 ? 'dc in next st' : 'dc in each of next 2 sts'}, sc above the ${g.n === 1 ? '' : 'last '}dc` : `sc, dc in the st below that sc${g.n === 1 ? '' : ', dc in next st'}, sk 1`;
+  const sk = `sk ${g.n-1}`, many = `${g.n} dc in next st`;
+  return toward ? `${sk}, ${many}` : `${many}, ${sk}`;
+};
+
 // ---------- row steps
 // Each technique returns rows bottom-up: {color: paletteIdx, label, steps:[[kind,text]], counts}
 function runs(arr){ const out=[]; for (const t of arr){ if (out.length && out[out.length-1][0]===t) out[out.length-1][1]++; else out.push([t,1]); } return out; }
@@ -109,21 +154,22 @@ E.rows = (p, tech, opts) => {
   const lh = !!opts.leftHanded;
   const P = p.palette;
   if (tech === 'overlay' || tech === 'inset') {
-    const m = E.mosaic(p), W = m.W, out = [];
+    const m = E.mosaic(p), W = m.W, out = [], segs = tech === 'overlay' ? E.segs(p, m) : null;
     for (let k = 0; k < m.H; k++) {
       const color = k%2 ? m.b : m.a[k];
       const nm = P[color].name;
       if (k === 0) { out.push({color, steps:[['s',`With ${nm}, ch ${W+1}`,null],['s',`Sc in 2nd ch from hook and each ch across (${W} sc). Fasten off.`,[0,W-1]]], dc:0}); continue; }
       let ops = [];
-      for (let j = 1; j < W-1; j++) ops.push(m.dc(k,j) ? 'd' : (tech === 'inset' && m.off(k,j) ? 'c' : 's'));
+      for (let j = 1; j < W-1; j++) { const g = segs && segs[k].find(q => j >= q.c1 && j <= q.c2); ops.push(g || (m.dc(k,j) ? 'd' : (tech === 'inset' && m.off(k,j) ? 'c' : 's'))); }
       if (!lh) ops.reverse();
       const rr = runs(ops);
       const colAt = i => lh ? 1 + i : W - 2 - i;
       const steps = [['s',`Join ${nm}, standing sc in first st`, lh ? [0,0] : [W-1,W-1]]];
       let i0 = 0;
-      for (const [t,n] of rr) { const c1 = colAt(i0), c2 = colAt(i0+n-1); steps.push([t, t==='d' ? `dc ${n}` : t==='c' ? `ch ${n}, sk ${n}` : `sc ${n}`, [Math.min(c1,c2), Math.max(c1,c2)]]); i0 += n; }
+      for (const [t,n] of rr) { const c1 = colAt(i0), c2 = colAt(i0+n-1); if (typeof t === 'object') { steps.push(['d', E.segText(t, lh), [t.c1, t.c2], null, t.id]); i0 += n; continue; }
+        steps.push([t, t==='d' ? `dc ${n}` : t==='c' ? `ch ${n}, sk ${n}` : `sc ${n}`, [Math.min(c1,c2), Math.max(c1,c2)]]); i0 += n; }
       steps.push(['s','Sc in last st. Fasten off.', lh ? [W-1,W-1] : [0,0]]);
-      out.push({color, steps, dc: ops.filter(x=>x==='d').length, ch: ops.filter(x=>x==='c').length});
+      out.push({color, steps, dc: ops.filter(x=>x==='d').length + (segs ? segs[k].reduce((v,g) => v + g.els.filter(e => e.t != null).length, 0) : 0), special: segs ? Array.from(new Set(segs[k].map(g => g.id))) : [], ch: ops.filter(x=>x==='c').length});
     }
     return out;
   }
@@ -192,9 +238,9 @@ E.rows = (p, tech, opts) => {
     const seq = rightToLeft ? r.slice().reverse() : r;
     const rr = runs(seq);
     const steps = [];
-    const st = p.stitch === 'hdc' ? 'hdc' : 'sc';
-    if (k === 0) steps.push(['s', st === 'hdc' ? `With ${P[seq[0]].name}, ch ${W+2}. Hdc in 3rd ch from hook to start (the 2 skipped ch don't count).` : `With ${P[seq[0]].name}, ch ${W+1}. Sc in 2nd ch from hook to start.`, null]);
-    else if (st === 'hdc') steps.push(['s', `Ch 2 (doesn't count as a stitch), turn. First hdc goes in the first stitch.`, null]);
+    const st = E.STITCHES[p.stitch] ? p.stitch : 'sc';
+    if (k === 0) steps.push(['s', st !== 'sc' ? `With ${P[seq[0]].name}, ch ${W+2}. ${st === 'dc' ? 'Dc' : 'Hdc'} in 3rd ch from hook to start (the 2 skipped ch don't count).` : `With ${P[seq[0]].name}, ch ${W+1}. Sc in 2nd ch from hook to start.`, null]);
+    else if (st !== 'sc') steps.push(['s', `${opts.turn === false ? 'Join at the start of the row, ch 2' : 'Ch 2'} (doesn't count as a stitch)${opts.turn === false ? '' : ', turn'}. First ${st} goes in the first stitch.`, null]);
     let i0 = 0; const colAt = i => rightToLeft ? W - 1 - i : i;
     for (const [c,n] of rr) { const c1 = colAt(i0), c2 = colAt(i0+n-1); steps.push(['s', `${P[c].name} ${st} ${n}`, [Math.min(c1,c2), Math.max(c1,c2)], c]); i0 += n; }
     out.push({color: seq[0], steps, dc: 0, dir: rightToLeft ? 'right to left' : 'left to right', colors: new Set(r).size});
@@ -213,10 +259,12 @@ E.WEIGHTS = [
   {id:'bulky', name:'Bulky (5)', hook:'6.5 mm', sts:12, rows:13},
   {id:'superbulky', name:'Super bulky (6)', hook:'9 mm', sts:8, rows:9}
 ];
+// tapestry stitches: size compared with sc in the same yarn
+E.STITCHES = {sc:{name:'Single crochet (sc)', w:1, h:1}, hdc:{name:'Half double crochet (hdc)', w:0.875, h:0.611}, dc:{name:'Double crochet (dc)', w:0.85, h:0.46}};
 // default gauge per 4 in for a technique (estimate)
 E.gauge = (weightId, tech, p) => {
   const w = E.WEIGHTS.find(x => x.id === weightId) || E.WEIGHTS[3];
-  if (tech === 'tapestry' && p && p.stitch === 'hdc') return {sts: +(w.sts*0.875).toFixed(1), rows: +(w.rows*0.611).toFixed(1)};
+  if (tech === 'tapestry' && p && p.stitch && p.stitch !== 'sc' && E.STITCHES[p.stitch]) { const z = E.STITCHES[p.stitch]; return {sts: +(w.sts*z.w).toFixed(1), rows: +(w.rows*z.h).toFixed(1)}; }
   if (tech === 'interlock') return {sts: +(w.sts/2).toFixed(1), rows: +(w.rows/2).toFixed(1)};
   if (tech === 'filet') return {sts: +(w.sts/3).toFixed(1), rows: +(w.rows/2).toFixed(1)};
   if (tech === 'overlay' || tech === 'inset') return {sts: w.sts, rows: +(w.rows*1.1).toFixed(1)};
@@ -229,64 +277,70 @@ E.chartSize = (p, tech) => {
 };
 
 // ---------- text to design
-E.textToGrid = async (o) => {
-  // o: {text, font, height (rows), spacing, lineGap, align, pad, width (0=auto), bold, threshold}
-  const lines = o.text.split('\n');
-  let bitmaps;
-  if (o.font === 'block' || o.font === 'block-bold') {
-    const s = Math.max(1, Math.round(o.height / 7));
-    const sx = o.font === 'block-bold' ? s + Math.max(1, Math.round(s/2)) : s;
-    bitmaps = lines.map(line => {
-      const chars = Array.from(line.toUpperCase());
-      const glyphs = chars.map(ch => window.BLOCK_FONT[ch] || window.BLOCK_FONT['?']);
-      const rows = 7 * s; let width = 0;
-      glyphs.forEach((g,i) => { width += g[0].length * sx + (i ? o.spacing : 0); });
-      const bm = Array.from({length: rows}, () => new Array(Math.max(width,0)).fill(0));
-      let x = 0;
-      glyphs.forEach((g,i) => {
-        if (i) x += o.spacing;
-        for (let r = 0; r < 7; r++) for (let c = 0; c < g[r].length; c++) if (g[r][c] === '#')
-          for (let yy = 0; yy < s; yy++) for (let xx = 0; xx < sx; xx++) bm[r*s+yy][x + c*sx + xx] = 1;
-        x += g[0].length * sx;
-      });
-      return bm;
-    });
-  } else {
-    const fam = o.font;
-    try { await document.fonts.load(`80px "${fam}"`); } catch(e) {}
-    const k = 8; // pixels per stitch when drawing
-    const cvs = document.createElement('canvas'), cx = cvs.getContext('2d');
-    bitmaps = lines.map(line => {
-      cx.font = `100px "${fam}"`;
-      const mH = cx.measureText('H');
-      const capPx = mH.actualBoundingBoxAscent || 70;
-      const size = 100 * (o.height * k) / capPx;
-      cx.font = `${size}px "${fam}"`;
-      const mt = cx.measureText(line || ' ');
-      const asc = Math.ceil(mt.actualBoundingBoxAscent || size*0.8), desc = Math.ceil(mt.actualBoundingBoxDescent || size*0.2);
-      const left = Math.ceil(mt.actualBoundingBoxLeft || 0), right = Math.ceil(mt.actualBoundingBoxRight || mt.width);
-      const spaceExtra = o.spacing * k * Math.max(0, Array.from(line).length - 1);
-      const wpx = left + right + spaceExtra + 2*k, hpx = asc + desc + 2;
-      cvs.width = Math.max(k, wpx); cvs.height = Math.max(k, hpx);
-      cx.fillStyle = '#fff'; cx.fillRect(0,0,cvs.width,cvs.height);
-      cx.fillStyle = '#000'; cx.font = `${size}px "${fam}"`; cx.textBaseline = 'alphabetic';
-      if (o.bold) { cx.strokeStyle = '#000'; cx.lineWidth = k * 0.9; }
-      let x = left + k;
-      if (o.spacing) {
-        for (const ch of Array.from(line)) { cx.fillText(ch, x, asc + 1); if (o.bold) cx.strokeText(ch, x, asc + 1); x += cx.measureText(ch).width + o.spacing * k; }
-      } else { cx.fillText(line, x, asc + 1); if (o.bold) cx.strokeText(line, x, asc + 1); }
-      const img = cx.getImageData(0,0,cvs.width,cvs.height).data;
-      const cols = Math.ceil(cvs.width / k), rows = Math.ceil(cvs.height / k);
-      const bm = Array.from({length: rows}, () => new Array(cols).fill(0));
-      const th = (o.threshold ?? 45) / 100;
-      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-        let dark = 0, n = 0;
-        for (let y = r*k; y < Math.min((r+1)*k, cvs.height); y++) for (let xx = c*k; xx < Math.min((c+1)*k, cvs.width); xx++) { n++; if (img[(y*cvs.width+xx)*4] < 128) dark++; }
-        bm[r][c] = n && dark/n >= th ? 1 : 0;
+// o.ratio = how tall a row is compared with how wide a stitch is, so letters keep their shape in tall stitches
+function blockLine(o, line) {
+  const s = Math.max(1, Math.round(o.height / 7)), ratio = o.ratio > 1.15 ? o.ratio : 1;
+  const sx = Math.max(1, Math.round(s * ratio)) + (o.font === 'block-bold' ? Math.max(1, Math.round(s/2)) : 0);
+  const glyphs = Array.from(line.toUpperCase()).map(ch => window.BLOCK_FONT[ch] || window.BLOCK_FONT['?']);
+  let width = 0; glyphs.forEach((g,i) => { width += g[0].length * sx + (i ? o.spacing : 0); });
+  const bm = Array.from({length: 7*s}, () => new Array(width).fill(0));
+  let x = 0;
+  glyphs.forEach((g,i) => {
+    if (i) x += o.spacing;
+    const on = (r,c) => r >= 0 && r < 7 && c >= 0 && c < g[r].length && g[r][c] === '#';
+    for (let r = 0; r < 7; r++) for (let c = 0; c < g[r].length; c++) for (let yy = 0; yy < s; yy++) for (let xx = 0; xx < sx; xx++) {
+      let v = on(r,c);
+      if (!v && o.smooth && s >= 2 && sx >= 2) { // cut across the notch where two squares only touch at a corner
+        const u = (xx + .5) / sx, w = (yy + .5) / s, R = on(r,c+1), L = on(r,c-1), U = on(r-1,c), D = on(r+1,c);
+        if (R && D && !on(r+1,c+1) && u + w > 1.02) v = true;
+        else if (L && D && !on(r+1,c-1) && (1-u) + w > 1.02) v = true;
+        else if (R && U && !on(r-1,c+1) && u + (1-w) > 1.02) v = true;
+        else if (L && U && !on(r-1,c-1) && (1-u) + (1-w) > 1.02) v = true;
       }
-      return trim(bm);
-    });
+      if (v) bm[r*s+yy][x + c*sx + xx] = 1;
+    }
+    x += g[0].length * sx;
+  });
+  return bm;
+}
+const cvsA = () => { const c = document.createElement('canvas'); return [c, c.getContext('2d', {willReadFrequently: true})]; };
+let tcv = null;
+// draws one line big, then samples it into stitches. Returns {bm, ref:{data,w,h}}
+function fontLine(o, line, k, wantRef) {
+  if (SCRIPT[o.font]) o = {...o, spacing: 0}; // script letters stay joined
+  tcv = tcv || cvsA(); const [cvs, cx] = tcv, fam = o.font, kx = k / (o.ratio || 1); // kx = pixels per stitch across
+  cx.setTransform(1,0,0,1,0,0); cx.font = `100px "${fam}"`;
+  const capPx = cx.measureText('H').actualBoundingBoxAscent || 70, size = 100 * (o.height * k) / capPx;
+  cx.font = `${size}px "${fam}"`;
+  const mt = cx.measureText(line || ' ');
+  const asc = Math.ceil(mt.actualBoundingBoxAscent || size*0.8), desc = Math.ceil(mt.actualBoundingBoxDescent || size*0.2);
+  const left = Math.ceil(mt.actualBoundingBoxLeft || 0), right = Math.ceil(mt.actualBoundingBoxRight || mt.width);
+  const chars = Array.from(line), extra = o.spacing * kx * Math.max(0, chars.length - 1);
+  cvs.width = Math.max(k, Math.ceil(left + right + extra + 4*kx)); cvs.height = Math.max(k, asc + desc + 2);
+  const draw = bold => {
+    cx.fillStyle = '#fff'; cx.fillRect(0,0,cvs.width,cvs.height); cx.fillStyle = cx.strokeStyle = '#000'; cx.font = `${size}px "${fam}"`; cx.textBaseline = 'alphabetic'; cx.lineWidth = k * 0.9;
+    let x = left + kx;
+    const put = t => { cx.fillText(t, x, asc + 1); if (bold) cx.strokeText(t, x, asc + 1); };
+    if (o.spacing) chars.forEach((ch,i) => { x = left + kx + cx.measureText(chars.slice(0,i).join('')).width + i * o.spacing * kx; put(ch); }); else put(line);
+    const px = cx.getImageData(0,0,cvs.width,cvs.height).data, d = new Uint8Array(cvs.width*cvs.height); for (let i = 0; i < d.length; i++) d[i] = px[i*4] < 128 ? 1 : 0;
+    return d;
+  };
+  const W = cvs.width, H = cvs.height, d = draw(o.bold), cols = Math.ceil(W / kx), rows = Math.ceil(H / k), th = (o.threshold ?? 45) / 100;
+  const bm = Array.from({length: rows}, () => new Array(cols).fill(0));
+  let err = 0, ink = 0;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    let dark = 0, n = 0; const x1 = Math.min(W, Math.round((c+1)*kx));
+    for (let y = r*k; y < Math.min((r+1)*k, H); y++) for (let x = Math.round(c*kx); x < x1; x++) { n++; dark += d[y*W+x]; }
+    const cov = n ? dark/n : 0, v = n && cov >= th ? 1 : 0; bm[r][c] = v; ink += cov; err += Math.abs(cov - v);
   }
+  return {bm: trim(bm), err: ink ? err/ink : 1, ref: wantRef ? {d: o.bold ? draw(false) : d, w: W, h: H, min: k*kx*0.12, cell: k*kx} : null};
+}
+E.textToGrid = async (o) => {
+  // o: {text, font, height (rows), spacing, lineGap, align, pad, width (0=auto), bold, threshold, ratio, smooth}
+  const lines = o.text.split('\n');
+  const block = o.font.startsWith('block');
+  if (!block) { try { await document.fonts.load(`80px "${o.font}"`, o.text); } catch(e) {} }
+  const bitmaps = lines.map(line => block ? blockLine(o, line) : line.trim() ? fontLine(o, line, 8).bm : Array.from({length: o.height}, () => [0]));
   // stack lines
   const lineW = bitmaps.map(b => b[0] ? b[0].length : 0);
   const contentW = Math.max(1, ...lineW);
@@ -303,6 +357,70 @@ E.textToGrid = async (o) => {
   });
   for (let i = 0; i < pad; i++) out.push(blank());
   return out.map(r => r.join(''));
+};
+// ---------- which fonts work: compares the stitched letters with the real letter shapes
+// pieces = separate blobs, holes = closed counters (a, e, o...). If those change, the word stops reading right.
+function shape(d, w, h, min, cell) {
+  const seen = new Uint8Array(w*h), st = []; let pieces = 0, holes = 0, tiny = 0;
+  for (let s0 = 0; s0 < w*h; s0++) {
+    if (seen[s0]) continue; const v = d[s0]; let area = 0, edge = false; st.push(s0); seen[s0] = 1;
+    while (st.length) {
+      const i = st.pop(), x = i % w, y = (i - x) / w; area++;
+      if (x === 0 || y === 0 || x === w-1 || y === h-1) edge = true;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if ((!dx && !dy) || (!v && dx && dy)) continue; const X = x+dx, Y = y+dy; if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
+        const q = Y*w+X; if (!seen[q] && d[q] === v) { seen[q] = 1; st.push(q); }
+      }
+    }
+    if (area < (min || 0)) continue; if (v) pieces++; else if (!edge) { if (cell && area < cell * 1.6) tiny++; else holes++; } // tiny = too small to matter either way
+  }
+  return {pieces, holes, tiny};
+}
+// long text can have a couple of letters touch or a small gap close and still read fine
+const same = (got, want, slack) => Math.abs(got.pieces - want.pieces) + Math.max(0, want.holes - got.holes, got.holes - want.holes - want.tiny) <= (slack || 0);
+const flat = rows => { const w = rows[0].length + 2, h = rows.length + 2, d = new Uint8Array(w*h); rows.forEach((r,y) => r.forEach((v,x) => { d[(y+1)*w+x+1] = v ? 1 : 0; })); return [d,w,h]; };
+const hasGlyphs = (fam, text) => { const [, cx] = cvsA(); return Array.from(new Set(text.replace(/\s/g,''))).every(ch => { cx.font = `60px "${fam}", monospace`; const a = cx.measureText(ch).width; cx.font = `60px "${fam}", serif`; const b = cx.measureText(ch).width; if (Math.abs(a-b) > .01) return false; return true; }); };
+E.CHG = 0.2; // how many squares mosaic may have to move
+E.ERR = 0.26; // how much of the letter shape can be lost to rounding
+// joined-up fonts: thin loops can close without hurting, but they need a sensible minimum height
+const SCRIPT = {'Pacifico':16, 'Lobster':20, 'Dancing Script':24, 'Satisfy':20, 'Great Vibes':36};
+E.SCRIPT = SCRIPT;
+const fitMemo = new Map();
+E.fontFit = async (o, tech) => {
+  const key = JSON.stringify([o.text, o.font, o.height, o.spacing, o.bold, o.threshold, o.ratio, o.smooth, o.width, o.pad, tech]);
+  if (fitMemo.has(key)) return fitMemo.get(key);
+  const block = o.font.startsWith('block'), lines = o.text.split('\n').filter(l => l.trim()), bad = (why, hard) => ({ok:false, why, hard});
+  const run = async () => {
+    if (block) { if (Array.from(o.text.toUpperCase()).some(c => c !== '\n' && !window.BLOCK_FONT[c])) return bad('is missing a character you typed', true); if (o.height < 7) return bad('too small'); }
+    else {
+      try { await document.fonts.load(`80px "${o.font}"`, o.text); } catch(e) {}
+      if (!document.fonts.check(`80px "${o.font}"`, 'a') || !Array.from(document.fonts).some(f => f.family.replace(/["']/g,'') === o.font && f.status === 'loaded')) return bad('didn\'t load', true);
+      if (!hasGlyphs(o.font, o.text)) return bad('is missing a character you typed', true);
+    }
+    if (SCRIPT[o.font] && o.height < SCRIPT[o.font] * (tech === 'overlay' || tech === 'inset' ? 1.25 : 1)) return bad('too small');
+    for (const line of lines) {
+      const r = block ? {bm: blockLine(o, line), err: 0} : fontLine(o, line, 6, true);
+      const slack = block ? 0 : Math.floor(line.replace(/\s/g,'').length / (SCRIPT[o.font] ? 3 : 6));
+      const want = block ? shape(...flat(r.bm)) : shape(r.ref.d, r.ref.w, r.ref.h, r.ref.min, r.ref.cell);
+      if (o.width && r.bm[0].length + 2*o.pad > o.width) return bad('too wide', true);
+      let bm = r.bm;
+      if (!block) { const got = shape(...flat(bm)); if (!same(got, want, slack)) return bad('too small'); if (r.err > E.ERR) return bad('too small'); }
+      if (tech === 'overlay' || tech === 'inset') {
+        const w = bm[0].length, pad = Math.max(3, o.pad), g = [...Array(pad).fill('0'.repeat(w+6)), ...bm.map(q => '000' + q.join('') + '000'), ...Array(pad).fill('0'.repeat(w+6))];
+        const m = E.mosaic({grid: g, palette: [{},{}], b: 1, dirty: true});
+        const cells = m.cells.slice().reverse().map(q => q.slice(1, -1)), got = shape(...flat(cells));
+        if (!same(got, want, slack)) return bad('too small');
+        const ink = bm.reduce((v,q) => v + q.reduce((x,y) => x+y, 0), 0); if (m.changed / ink > E.CHG) return bad('too small');
+      }
+    }
+    return {ok:true};
+  };
+  const res = await run(); if (fitMemo.size > 4000) fitMemo.clear(); fitMemo.set(key, res); return res;
+};
+// smallest letter height (rows) from here up where the font works and keeps working
+E.fontMin = async (o, tech, alive) => {
+  for (let h = o.height + 1; h <= 90; h++) { if (alive && !alive()) return null; const r = await E.fontFit({...o, height: h}, tech); if (r.hard) return 0; if (r.ok) return o.font.startsWith('block') ? 7 * Math.round(h / 7) : h; if (h % 4 === 0) await new Promise(q => setTimeout(q, 0)); }
+  return 0;
 };
 function trim(bm){
   let top = 0, bot = bm.length - 1, l = Infinity, r = -1;
