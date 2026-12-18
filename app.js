@@ -26,7 +26,7 @@ function save(...keys) {
 }
 const pat = id => S.patterns.find(p => p.id === id);
 const keyFor = p => 'p:' + p.id;
-const UI_DEF = { tech: 'overlay', tab: 'work', zoom: 0, marks: true, sv: false, back: false, turn: true, paint: 1 };
+const UI_DEF = { tech: 'overlay', tab: 'work', zoom: 0, marks: true, sv: false, back: false, turn: true, paint: 1, flip: true };
 const ui = id => { const u = S.ui[id] || (S.ui[id] = {}); if (!('tech' in u)) { const p = S.patterns.find(x => x.id === id); if (p && p.defaultTech) u.tech = p.defaultTech; } for (const k in UI_DEF) if (!(k in u)) u[k] = UI_DEF[k]; return u; };
 const prog = (id, tech) => { S.progress[id] = S.progress[id] || {}; return (S.progress[id][tech] = S.progress[id][tech] || { cur: 1, done: {}, steps: {} }); };
 
@@ -148,13 +148,15 @@ function cellColor(p, tech, view) {
 function drawChart(cv, p, tech, cs, view, rowFrom, rowTo, hl) {
   const H = p.grid.length, W = p.grid[0].length;
   rowFrom = rowFrom ?? 0; rowTo = rowTo ?? H - 1;
-  const n = rowTo - rowFrom + 1, lab = 34;
+  const n = rowTo - rowFrom + 1, lab = hl && hl.noLabels ? 0 : 34;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = Math.ceil((W * cs + lab) * dpr); cv.height = Math.ceil(n * cs * dpr);
   cv.style.width = (W * cs + lab) + 'px'; cv.style.height = (n * cs) + 'px';
   const cx = cv.getContext('2d'); cx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const col = cellColor(p, tech, view);
   const mos = (tech === 'overlay' || tech === 'inset') ? mosaicFor(p) : null;
+  // mirror = draw the chart as seen from the back (left and right swap); row numbers stay on the right
+  cx.save(); if (view && view.mirror) { cx.translate(W * cs, 0); cx.scale(-1, 1); }
   for (let r = rowFrom; r <= rowTo; r++) {
     const y = (r - rowFrom) * cs;
     for (let c = 0; c < W; c++) { cx.fillStyle = col(r, c); cx.fillRect(c * cs, y, cs, cs); }
@@ -190,10 +192,12 @@ function drawChart(cv, p, tech, cs, view, rowFrom, rowTo, hl) {
       if (hl.cols) { cx.fillStyle = 'rgba(226,100,60,.35)'; cx.fillRect(hl.cols[0] * cs, y - 2, (hl.cols[1] - hl.cols[0] + 1) * cs, cs + 4); cx.strokeStyle = '#e2643c'; cx.lineWidth = 2; cx.strokeRect(hl.cols[0] * cs, y - 2, (hl.cols[1] - hl.cols[0] + 1) * cs, cs + 4); }
     }
   }
+  if (hl && hl.fadeAbove != null) { cx.fillStyle = getComputedStyle(cv.parentNode).backgroundColor || '#fff'; cx.globalAlpha = .62; const yy = Math.max(0, hl.fadeAbove - rowFrom) * cs; if (yy > 0) cx.fillRect(0, 0, W * cs, yy); cx.globalAlpha = 1; }
+  cx.restore();
   const ink = getComputedStyle(document.body).color;
   cx.fillStyle = ink; cx.font = `${Math.max(9, Math.min(12, cs * .9))}px Outfit, sans-serif`; cx.textBaseline = 'middle';
   const every = cs < 5 ? 10 : cs < 9 ? 5 : 1;
-  for (let r = rowFrom; r <= rowTo; r++) { const num = H - r; if (num % every === 0 || num === 1 || (hl && hl.row === r)) { cx.fillStyle = hl && hl.row === r ? '#e2643c' : ink; cx.fillText(num, W * cs + 5, (r - rowFrom) * cs + cs / 2); } }
+  if (!(hl && hl.noLabels)) for (let r = rowFrom; r <= rowTo; r++) { const num = H - r; if (num % every === 0 || num === 1 || (hl && hl.row === r)) { cx.fillStyle = hl && hl.row === r ? '#e2643c' : ink; cx.fillText(num, W * cs + 5, (r - rowFrom) * cs + cs / 2); } }
   return { cs, lab };
 }
 // Stitch bank symbols on the chart: numbers for dc in one stitch, slashes for skips, long lines for diagonals
@@ -356,6 +360,7 @@ function renderPattern(p, tabArg) {
 }
 
 // ----- Work tab
+const lastSide = {};
 function tabWork(p, box) {
   const u = ui(p.id), tech = u.tech, rows = rowsFor(p, tech), pr = prog(p.id, tech);
   const N = rows.length; pr.cur = Math.min(Math.max(1, pr.cur), N);
@@ -366,6 +371,10 @@ function tabWork(p, box) {
   const H = p.grid.length;
   const chartRowTD = tech === 'interlock' ? H - row.chartRow : H - 1 - k; // top-down index of the chart row
   const P = p.palette;
+  // which side of the fabric faces you: rows worked back and forth show the back on every other row
+  const turns = (tech === 'tapestry' && u.turn) || tech === 'inset' || tech === 'filet';
+  const backRow = turns && k % 2 === 1, mirror = backRow && u.flip;
+  const sideKey = p.id + '|' + tech, flipped = lastSide[sideKey] != null && lastSide[sideKey] !== mirror; lastSide[sideKey] = mirror;
   const doneCount = Object.values(pr.done).filter(Boolean).length;
   const label = tech === 'interlock' ? `Chart row ${row.chartRow} · ${esc(P[row.color].name)} mesh` : `${esc(P[row.color].name)}${(tech === 'overlay' || tech === 'inset') ? (k % 2 ? ' (motif)' : ' (background)') : ''}`;
   const counts = tech === 'overlay' || tech === 'inset'
@@ -377,11 +386,14 @@ function tabWork(p, box) {
     <div class="card rowcard">
       <div class="row"><span class="rn">${tech === 'interlock' ? 'Step' : 'Row'} ${pr.cur}</span><span class="mut">of ${N}</span>
         <span class="chip"><i style="background:${esc(P[row.color].hex)}"></i>${label}</span></div>
-      <div class="strip" id="stripbox" style="margin-top:12px"><canvas id="strip"></canvas></div>
+      ${turns ? `<div class="side ${backRow ? 'bk' : 'fr'}"><span class="sidedot"></span>${backRow ? `Back side facing you${u.flip ? '. The picture is flipped to match.' : '.'}` : 'Front side facing you.'}</div>` : ''}
+      <div class="whole${flipped ? ' flipnow' : ''}" id="wholebox"><canvas id="whole" role="img" aria-label="The whole piece${mirror ? ', flipped to show the back' : ''}. Finished rows are bright, the current row is outlined."></canvas></div>
+      <div class="strip" id="stripbox" style="margin-top:10px"><canvas id="strip"></canvas></div>
       <div class="steps" role="list" id="steps">${row.steps.map(([t, txt, , c], i) => `<button type="button" role="listitem" class="stp ${t}${on.includes(i) ? ' on' : ''}${i === nextIdx ? ' next' : ''}" data-i="${i}" aria-pressed="${on.includes(i)}"><span class="bx">${on.includes(i) ? '✓' : ''}</span><span class="n">${i + 1}</span>${c != null ? `<span class="sw" style="background:${esc(P[c].hex)}"></span>` : ''}${esc(txt)}</button>`).join('')}</div>
       <p class="small mut">${counts}. Steps checked: ${on.length} of ${row.steps.length}.${S.settings.lh ? ' Left-handed: reading left to right.' : ''}</p>
       ${row.special && row.special.length ? `<p class="small">Special stitches in this row: ${row.special.map(id => `<button type="button" class="linkbtn" data-guide="st:${esc(id)}">${esc((stitch(id) || { name: id }).name)}</button>`).join(', ')}. Tap one to see how.</p>` : ''}
       ${tech === 'tapestry' ? `<label class="tg"><input type="checkbox" id="turn" ${u.turn ? 'checked' : ''}> Turn each row (back and forth)</label>` : ''}
+      ${turns ? `<label class="tg"><input type="checkbox" id="flip" ${u.flip ? 'checked' : ''}> Flip the picture on back-side rows</label>` : ''}
       <div class="prog"><i style="width:${doneCount / N * 100}%"></i></div>
       <p class="small mut">${doneCount} of ${N} ${tech === 'interlock' ? 'mesh rows' : 'rows'} done</p>
     </div>
@@ -396,10 +408,15 @@ function tabWork(p, box) {
   // strip around the current chart row
   const span = 5, from = Math.max(0, chartRowTD - span), to = Math.min(H - 1, chartRowTD + span);
   const nxt = row.steps[nextIdx >= 0 ? nextIdx : row.steps.length - 1];
-  const view = { marks: u.marks, sv: false };
-  const cs = Math.max(8, Math.min(16, Math.floor(($('#stripbox').clientWidth - 40) / p.grid[0].length)));
+  const view = { marks: u.marks, sv: false, mirror };
+  const W = p.grid[0].length;
+  const cs = Math.max(8, Math.min(16, Math.floor(($('#stripbox').clientWidth - 40) / W)));
   drawChart($('#strip'), p, tech, cs, view, from, to, { row: chartRowTD, cols: nxt && nxt[2] });
-  if (nxt && nxt[2]) { const sb = $('#stripbox'); sb.scrollLeft = Math.max(0, nxt[2][0] * cs - sb.clientWidth / 2 + (nxt[2][1] - nxt[2][0]) * cs / 2); }
+  if (nxt && nxt[2]) { const c0 = mirror ? W - 1 - nxt[2][1] : nxt[2][0], sb = $('#stripbox'); sb.scrollLeft = Math.max(0, c0 * cs - sb.clientWidth / 2 + (nxt[2][1] - nxt[2][0]) * cs / 2); }
+  // whole piece: rows not worked yet are faded, the current row outlined
+  const wcs = Math.max(1, Math.min(10, Math.floor(($('#wholebox').clientWidth - 40) / W), Math.floor(240 / H)));
+  drawChart($('#whole'), p, tech, wcs, { marks: false, sv: false, mirror }, 0, H - 1, { row: chartRowTD, noLabels: true, fadeAbove: tech === 'interlock' ? null : chartRowTD });
+  $('#whole').onclick = () => { location.hash = '#/p/' + p.id + '/chart'; };
   $('#strip').onclick = () => { location.hash = '#/p/' + p.id + '/chart'; };
   const go = n => { pr.cur = Math.min(Math.max(1, n), N); save('progress'); tabWork(p, box); };
   $('#pv').onclick = () => go(pr.cur - 1);
@@ -413,6 +430,7 @@ function tabWork(p, box) {
     const nb = $(`.stp.next`); if (nb) nb.focus({ preventScroll: true });
   };
   const t = $('#turn'); if (t) t.onchange = () => { u.turn = t.checked; persist(); tabWork(p, box); };
+  const f = $('#flip'); if (f) f.onchange = () => { u.flip = f.checked; persist(); tabWork(p, box); };
 }
 
 // ----- Chart tab
