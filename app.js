@@ -771,6 +771,12 @@ function renderText() {
       <div id="m-preset" style="display:grid;gap:8px">${presetChips('pre', t.preset)}<label class="tg"><input type="checkbox" id="land" ${t.land ? 'checked' : ''}> Turn it sideways (wider than tall)</label></div>
       <div id="m-count" class="grid2"><label class="field"><span id="swl">Stitches</span> across<input id="sw" type="number" min="5" max="800" inputmode="numeric" value="${t.sw}"></label><label class="field">Rows<input id="sh" type="number" min="5" max="1000" inputmode="numeric" value="${t.sh}"></label></div>
       <div id="m-measure" class="grid2"><label class="field">Width<input id="mw" type="number" min="1" step="0.5" inputmode="decimal" value="${t.mw}"></label><label class="field">Height<input id="mh" type="number" min="1" step="0.5" inputmode="decimal" value="${t.mh}"></label><label class="field">Units<select id="un"><option value="in" ${t.unit === 'in' ? 'selected' : ''}>inches</option><option value="cm" ${t.unit === 'cm' ? 'selected' : ''}>cm</option></select></label></div>
+      <div class="field"><span id="pdl">Margins (stitches and rows of background)</span>
+        <div class="grid2" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+          ${[['padT', 'Top'], ['padB', 'Bottom'], ['padL', 'Left'], ['padR', 'Right']].map(([k, n]) => `<label class="field">${n}<input id="${k}" data-mg type="number" min="0" max="200" value="${t[k] != null ? t[k] : t.pad}" inputmode="numeric"></label>`).join('')}
+        </div>
+        <label class="tg"><input type="checkbox" id="msame" ${t.same ? 'checked' : ''}> Same on all sides</label>
+      </div>
       <label class="field" id="scl">Letter size (the piece stays the same size)<input id="sc" type="range" min="20" max="100" step="5" value="${t.scale}" style="accent-color:var(--acc)"><span class="small mut" id="scv"></span></label>
       <div id="lockw"><button class="btn sm" type="button" id="lock">Keep this size so I can scale the letters</button></div>
       <p class="note" id="sznote" style="margin:0"></p>
@@ -789,7 +795,7 @@ function renderText() {
       </div>
 <div class="row"><button class="btn sm" type="button" data-next="4">Next: Look</button></div>
       </div></details>
-      <details class="step" data-step="4" ${t.step === 4 ? 'open' : ''}><summary><b>4. Look: thickness, style, colors, margins</b><span class="recap" id="rc4"></span></summary><div class="stepbody">
+      <details class="step" data-step="4" ${t.step === 4 ? 'open' : ''}><summary><b>4. Look: thickness, style, colors</b><span class="recap" id="rc4"></span></summary><div class="stepbody">
       <div class="grid2">
         <label class="field">Letter thickness<select id="thk">${THICK.map(([v, n]) => `<option value="${v}" ${v === +t.thick ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label class="field">Letter style<select id="lk"></select></label>
@@ -805,12 +811,6 @@ function renderText() {
       </div>
       <label class="tg" id="spl"><input type="checkbox" id="spc" ${t.special ? 'checked' : ''}> Smooth edges with special stitches</label>
       <label class="tg" id="sml"><input type="checkbox" id="smo" ${t.smooth ? 'checked' : ''}> Round the corners of block letters</label>
-      <div class="field"><span id="pdl">Margins (stitches and rows of background)</span>
-        <div class="grid2" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-          ${[['padT', 'Top'], ['padB', 'Bottom'], ['padL', 'Left'], ['padR', 'Right']].map(([k, n]) => `<label class="field">${n}<input id="${k}" data-mg type="number" min="0" max="200" value="${t[k] != null ? t[k] : t.pad}" inputmode="numeric"></label>`).join('')}
-        </div>
-        <label class="tg"><input type="checkbox" id="msame" ${t.same ? 'checked' : ''}> Same on all sides</label>
-      </div>
       </div></details>
       <label class="field">Pattern name<input id="nm" value="${esc(t.name)}" placeholder="Name it (or leave blank to use the words)"></label>
       <button class="btn pri" type="button" id="mk">Make pattern</button>
@@ -874,7 +874,7 @@ function renderText() {
     const wn = E.WEIGHTS.find(w => w.id === t.weight).name, ti = E.TECHS[t.tech].short;
     $('#rc1').textContent = `${ti} · ${wn} · ${E.hookName(E.hookOf(t.weight, t))}${t.tech === 'tapestry' ? ' · ' + t.stitch : ''}`;
     const lookName = (LOOKS.find(x => x[0] === t.look) || LOOKS[0])[1].replace(/ \(.*/, ''), thName = (THICK.find(x => x[0] === +t.thick) || THICK[1])[1];
-    $('#rc4').textContent = `${lookName} · ${thName.toLowerCase()} · margins ${t.padT}/${t.padB}/${t.padL}/${t.padR}`;
+    $('#rc4').textContent = `${lookName} · ${thName.toLowerCase()}`;
     if (!t.text.trim()) { grid = null; $('#mos').textContent = 'Type some words to see a preview.'; $('#fnote').textContent = ''; $('#sznote').textContent = ''; return; }
     const mosaic = t.tech === 'overlay' || t.tech === 'inset', o = { ...t, thick: 0, look: 'solid', width: 0, ratio: g.sts / g.rows, smooth: t.smooth && !mosaic }, oLook = { ...o, thick: t.thick, look: t.look }; // size and fonts are picked from the letters as drawn; thickness and style never change them
     const tg = target(g);
@@ -910,7 +910,7 @@ function renderText() {
     const p = { id: 'preview', grid, palette: pal(), b: 1, dirty: true, v: Date.now(), stitch: t.stitch, hook: t.hook || undefined, special: t.special && t.tech === 'overlay' };
     const W = grid[0].length, H = grid.length, win = W / g.sts * 4, hin = H / g.rows * 4, rc = E.rowCount(t.tech, W, t.stitch);
     $('#sz').textContent = `${fmt(win)} × ${fmt(hin)} in · ${fmt(win * 2.54)} × ${fmt(hin * 2.54)} cm`;
-    $('#rc2').textContent = `${(SIZE_MODES.find(x => x[0] === t.mode) || SIZE_MODES[0])[1].replace(/ \(.*/, '')}${tg && tg.label ? ': ' + tg.label.replace(/ \(.*/, '') : ''} · ${W} × ${H} · ${fmt(win)} × ${fmt(hin)} in`;
+    $('#rc2').textContent = `${(SIZE_MODES.find(x => x[0] === t.mode) || SIZE_MODES[0])[1].replace(/ \(.*/, '')}${tg && tg.label ? ': ' + tg.label.replace(/ \(.*/, '') : ''} · ${W} × ${H} · ${fmt(win)} × ${fmt(hin)} in · margins ${t.padT}/${t.padB}/${t.padL}/${t.padR}`;
     $('#rc3').textContent = `"${t.text.split('\n').join(' / ').slice(0, 40)}" · ${fontName(used)} · ${hUse} rows tall`;
     $('#szinfo').textContent = `${W} ${t.tech === 'interlock' || t.tech === 'filet' ? 'squares' : 'stitches'} × ${H} rows in ${E.WEIGHTS.find(w => w.id === t.weight).name.toLowerCase()} yarn with a ${E.hookName(E.hookOf(t.weight, t))} hook (estimate).`;
     $('#sznote').innerHTML = (tg && tg.label ? `${esc(tg.label)}: ` : '') + `every row is ${rc.perRow} ${rc.unit}${rc.chain ? `, starting from a chain of ${rc.chain}` : ''}, and there are ${H} rows. The chart uses all ${(W * H).toLocaleString()} squares${tg ? ': the words sit inside your margins and the background fills every stitch around them' : ''}.` + (tg && tg.asked && tg.asked !== H && mosaic ? ` Mosaic needs an odd number of rows, so it's ${H} instead of ${tg.asked}.` : '');
