@@ -323,7 +323,8 @@ E.chartSize = (p, tech) => {
 function blockLine(o, line) {
   const s = Math.max(1, Math.round(o.height / 7)), ratio = o.ratio > 1.15 ? o.ratio : 1;
   const sx = Math.max(1, Math.round(s * ratio)) + (o.font === 'block-bold' ? Math.max(1, Math.round(s/2)) : 0);
-  const glyphs = Array.from(line.toUpperCase()).map(ch => window.BLOCK_FONT[ch] || window.BLOCK_FONT['?']);
+  const F = o.font === 'block-chunky' ? Object.assign({}, window.BLOCK_FONT, window.CHUNKY_FONT) : window.BLOCK_FONT;
+  const glyphs = Array.from(line.toUpperCase()).map(ch => F[ch] || F['?']);
   let width = 0; glyphs.forEach((g,i) => { width += g[0].length * sx + (i ? o.spacing : 0); });
   const bm = Array.from({length: 7*s}, () => new Array(width).fill(0));
   let x = 0;
