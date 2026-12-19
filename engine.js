@@ -564,7 +564,7 @@ E.layout = async (o, W, H, fill) => {
   if (n < 2 || n > 12) return null;
   const M = E.margins(o), Wi = W - M.l - M.r, Hi = H - M.t - M.b, h0 = 28; if (Wi < 5 || Hi < 5) return null;
   const gap = o.autoSp ? 0.35 : 0, fixedGap = o.autoSp ? 0 : o.lineGap;
-  let best = null;
+  const cands = [], typed = o.text.split('\n').map(l => l.trim().split(/\s+/).filter(Boolean).join(' ')).filter(Boolean).join('\n');
   for (let mask = 0; mask < 1 << (n - 1); mask++) {
     const lines = []; let cur = [words[0]];
     for (let i = 1; i < n; i++) { if ((mask >> (i - 1)) & 1) { lines.push(cur.join(' ')); cur = [words[i]]; } else cur.push(words[i]); }
@@ -573,10 +573,14 @@ E.layout = async (o, W, H, fill) => {
     let hs;
     if (fill) { hs = ws.map(w => Wi * h0 / w); const sum = hs.reduce((a, b) => a + b, 0), need = sum + gap * (sum - Math.max(...hs)) + (k - 1) * fixedGap; if (need > Hi) { const f = (Hi - (k - 1) * fixedGap) / (sum + gap * (sum - Math.max(...hs))); hs = hs.map(v => v * f); } }
     else { const h = Math.min(Wi * h0 / Math.max(...ws), (Hi - (k - 1) * fixedGap) / (k + gap * (k - 1))); hs = lines.map(() => h); }
-    const score = (Math.min(...hs) + 0.15 * hs.reduce((a, b) => a + b, 0) / k) * (1 - 0.015 * (k - 1));
-    if (!best || score > best.score) best = {lines, hs, score};
+    const score = fill ? (Math.min(...hs) + 0.15 * hs.reduce((a, b) => a + b, 0) / k) : Math.min(...hs);
+    const tall = hs.reduce((a, b) => a + b, 0) + (o.autoSp ? gap * (hs.reduce((a, b) => a + b, 0) - Math.max(...hs)) : (k - 1) * fixedGap); // rows the words take up
+    cands.push({lines, hs, score, use: Math.min(1, tall / Hi), mine: lines.join('\n') === typed});
   }
-  return best;
+  // the biggest letters win; when layouts are about as good (within 4%), keep the user's own line breaks, then use more of the height, then fewer lines
+  const top = Math.max(...cands.map(c => c.score)), near = cands.filter(c => c.score >= top * 0.96);
+  near.sort((a, b) => (b.mine - a.mine) || (b.use - a.use) || (a.lines.length - b.lines.length) || (b.score - a.score));
+  return near[0];
 };
 // line heights that make every line the same width (short lines get bigger letters), then fit them inside W x H
 E.fillHeights = async (o, lines, W, H, h, scale) => {
