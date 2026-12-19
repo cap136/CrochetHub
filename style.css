@@ -185,3 +185,21 @@ body.pip .ghead{cursor:default}
 .tagdd{position:relative}.tagdd summary{list-style:none;cursor:pointer}.tagdd summary::-webkit-details-marker{display:none}
 .tagpop{position:absolute;z-index:15;top:calc(100% + 4px);left:0;min-width:230px;max-height:320px;overflow:auto;background:var(--paper);border:1px solid var(--ln);border-radius:12px;padding:8px 12px;box-shadow:0 8px 24px rgba(0,0,0,.2);display:grid}
 .tagnew{min-height:40px;font-size:16px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);padding:0 10px}
+
+/* step-by-step sections in the designers: one open at a time, a one-line recap when closed */
+details.step{border:1px solid var(--ln);border-radius:12px;background:var(--bg)}
+details.step>summary{list-style:none;cursor:pointer;display:grid;gap:2px;padding:10px 40px 10px 14px;min-height:56px;position:relative}
+details.step>summary::-webkit-details-marker{display:none}
+details.step>summary::after{content:'';position:absolute;right:16px;top:50%;width:9px;height:9px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:translateY(-70%) rotate(45deg);transition:transform .15s}
+details.step[open]>summary::after{transform:translateY(-30%) rotate(-135deg)}
+details.step>summary b{font-size:17px;font-weight:600;color:var(--ink)}
+details.step .recap{font-size:14px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+details.step[open] .recap{display:none}
+details.step[open]>summary{border-bottom:1px solid var(--ln)}
+.stepbody{display:grid;gap:12px;padding:12px 14px 14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips button{min-height:40px;padding:0 12px;border-radius:99px;border:1px solid var(--ln);background:var(--paper);font:inherit;font-size:14px;color:var(--ink);cursor:pointer}
+.chips button .mut{font-size:12px}
+.chips button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}.chips button[aria-pressed=true] .mut{color:#fff}
+@media(min-width:900px){.designer>div:last-child{position:sticky;top:72px}}
+@media(prefers-reduced-motion:reduce){details.step>summary::after{transition:none}}

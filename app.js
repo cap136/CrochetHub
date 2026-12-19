@@ -539,8 +539,9 @@ function tabSize(p, box) {
 
   <h2>Make it a certain size</h2>
   <div class="grid2">
-    <label class="field">Size by<select id="tm"><option value="preset">Standard size</option><option value="measure" selected>Measurement</option><option value="count">Stitch count</option></select></label>
-    <div id="tpl" style="display:grid;gap:8px"><label class="field">Finished size${sizePick('tp', 'throw')}</label><label class="tg"><input type="checkbox" id="tland"> Turn it sideways</label></div>
+    <div style="grid-column:1/-1"><div class="techs" role="group" aria-label="Size by" style="margin:0">${[['preset', 'Standard size'], ['measure', 'Measurement'], ['count', 'Stitch count']].map(([k, n]) => `<button type="button" data-tm="${k}" aria-pressed="${k === 'preset'}">${n}</button>`).join('')}</div>
+    <select id="tm" hidden><option value="preset" selected>Standard size</option><option value="measure">Measurement</option><option value="count">Stitch count</option></select></div>
+    <div id="tpl" style="display:grid;gap:8px;grid-column:1/-1">${presetChips('tp', 'throw')}<label class="tg"><input type="checkbox" id="tland"> Turn it sideways (wider than tall)</label></div>
     <label class="field" id="twl"><span id="twu">Target width (in)</span><input id="tw" type="number" min="1" step="0.5" inputmode="decimal" value="${Math.round(win)}"></label>
     <label class="field" id="thl"><span id="thu">Target height (in)</span><input id="th" type="number" min="1" step="0.5" inputmode="decimal" value="${Math.round(hin)}"></label>
   </div>
@@ -579,7 +580,9 @@ function tabSize(p, box) {
     const s = Math.max(1, Math.min(Math.floor(nw / W), Math.floor(nh / H)));
     $('#tinfo').textContent = `${label ? label + ' needs' : 'That is'} ${nw} ${unit} × ${nh} rows (about ${fmt(nw / g.sts * 4)} × ${fmt(nh / g.rows * 4)} in). ` + (nw >= W && nh >= H ? `Adding background adds ${nw - W} ${unit} and ${nh - H} rows so every stitch is in the chart. Scaling by ${s} gives ${W * s} × ${H * s}${s > 1 || nw > W * s || nh > H * s ? ', then background fills the rest' : ''}.` : `That's smaller than the chart (${W} × ${H}). Use a lighter yarn or smaller hook, or trim the margins.`) + ((tech === 'overlay' || tech === 'inset') && asked && asked !== nh ? ` Mosaic needs an odd number of rows, so it's ${nh}.` : '');
   };
-  tmode(); tinfo(); $('#tw').oninput = tinfo; $('#th').oninput = tinfo; $('#tp').onchange = tinfo; $('#tland').onchange = tinfo;
+  $$('[data-tm]', box).forEach(b => b.onclick = () => { $('#tm').value = b.dataset.tm; $$('[data-tm]', box).forEach(x => x.setAttribute('aria-pressed', x === b)); $('#tm').onchange(); });
+  wireChips(box, () => tinfo());
+  tmode(); tinfo(); $('#tw').oninput = tinfo; $('#th').oninput = tinfo; $('#tland').onchange = tinfo;
   $('#hk').onchange = e => { const w = E.WEIGHTS.find(x => x.id === wt); if (+e.target.value === w.mm) delete p.size.hook; else p.size.hook = +e.target.value; if (p.size.gauge) delete p.size.gauge[tech]; save(keyFor(p)); tabSize(p, box); };
   $('#wt').onchange = e => { p.size.weight = e.target.value; delete p.size.hook; if (p.size.gauge) delete p.size.gauge[tech]; save(keyFor(p)); tabSize(p, box); };
   const ts = $('#tst'); if (ts) ts.onchange = () => { p.stitch = ts.value; if (p.size.gauge) delete p.size.gauge.tapestry; touch(p); save(keyFor(p)); tabSize(p, box); };
@@ -721,16 +724,32 @@ let textState = null;
 // shared pickers: yarn, hook (suggested one marked), stitch per technique
 const hookPick = (id, weightId, hook) => { const w = E.WEIGHTS.find(x => x.id === weightId) || E.WEIGHTS[3], cur = hook ? +hook : w.mm; return `<select id="${id}">${E.HOOKS.map(([mm]) => `<option value="${mm}" ${mm === cur ? 'selected' : ''}>${E.hookName(mm)}${mm === w.mm ? ' · suggested' : ''}</option>`).join('')}</select>`; };
 const sizePick = (id, v) => `<select id="${id}">${[...new Set(E.SIZES.map(z => z[4]))].map(gp => `<optgroup label="${esc(gp)}">${E.SIZES.filter(z => z[4] === gp).map(([k, n, w, h]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${n}${n.includes(' frame') ? '' : ` · ${w} × ${h} in`}</option>`).join('')}</optgroup>`).join('')}</select>`;
+// tap-to-pick standard sizes: a row of groups, then the sizes in that group (a hidden select keeps the value)
+const presetChips = (id, v) => { const z = E.SIZES.find(x => x[0] === v) || E.SIZES.find(x => x[0] === 'throw'), groups = [...new Set(E.SIZES.map(x => x[4]))];
+  return `<div class="pchips" data-for="${id}"><div class="techs" role="group" aria-label="Kind of piece" style="margin:0">${groups.map(gp => `<button type="button" data-pg="${esc(gp)}" aria-pressed="${gp === z[4]}">${esc(gp.replace(/ \(.*/, ''))}</button>`).join('')}</div>
+  <div class="chips" role="group" aria-label="Sizes">${E.SIZES.filter(x => x[4] === z[4]).map(chipBtn(z[0])).join('')}</div>${sizePick(id, z[0]).replace('<select', '<select hidden')}</div>`; };
+const chipBtn = cur => ([k, n, w, h]) => `<button type="button" data-ps="${k}" aria-pressed="${k === cur}">${n.includes(' frame') ? n.replace(' frame', '') : `${n} <span class="mut">${w} × ${h}</span>`}</button>`;
+function wireChips(root, onPick) {
+  $$('.pchips', root).forEach(box => {
+    const sel = box.querySelector('select'), chips = box.querySelector('.chips');
+    const paint = () => { const z = E.SIZES.find(x => x[0] === sel.value); $$('[data-pg]', box).forEach(b => b.setAttribute('aria-pressed', b.dataset.pg === z[4])); $$('[data-ps]', box).forEach(b => b.setAttribute('aria-pressed', b.dataset.ps === sel.value)); };
+    box.addEventListener('click', e => {
+      const g = e.target.closest('[data-pg]'), c = e.target.closest('[data-ps]');
+      if (g) { const list = E.SIZES.filter(x => x[4] === g.dataset.pg); chips.innerHTML = list.map(chipBtn(sel.value)).join(''); $$('[data-pg]', box).forEach(b => b.setAttribute('aria-pressed', b === g)); if (!list.some(x => x[0] === sel.value)) { sel.value = list[0][0]; onPick(); paint(); } }
+      if (c) { sel.value = c.dataset.ps; paint(); onPick(); }
+    });
+  });
+}
 const SIZE_MODES = [['fit', 'Fit to the words (the font decides)'], ['preset', 'Standard size'], ['count', 'Stitch count'], ['measure', 'Measurement']];
 function renderText() {
   document.title = 'Text to pattern · Crochet Hub';
-  const t = textState = textState || { text: 'Hello\nfriend', font: 'block', height: 21, spacing: 3, lineGap: 9, align: 'center', pad: 9, padT: 9, padB: 9, padL: 9, padR: 9, same: true, width: 0, bold: false, threshold: 45, thick: 0, look: 'solid', bg: '#f2ece4', fg: '#7b3f6e', ac: '#e0a33b', bgName: 'Background', fgName: 'Letters', acName: 'Outline', tech: 'overlay', weight: S.settings.weight, hook: 0, gs: '', gr: '', name: '', stitch: 'sc', special: true, smooth: true, mode: 'fit', auto: true, scale: 100, preset: 'throw', sw: 200, sh: 241, mw: 50, mh: 60, unit: 'in' };
+  const t = textState = textState || { text: 'Hello\nfriend', font: 'block', height: 21, spacing: 3, lineGap: 9, align: 'center', pad: 9, padT: 9, padB: 9, padL: 9, padR: 9, same: true, width: 0, bold: false, threshold: 45, thick: 0, look: 'solid', bg: '#f2ece4', fg: '#7b3f6e', ac: '#e0a33b', bgName: 'Background', fgName: 'Letters', acName: 'Outline', tech: 'overlay', weight: S.settings.weight, hook: 0, gs: '', gr: '', name: '', stitch: 'sc', special: true, smooth: true, mode: 'fit', auto: true, scale: 100, step: 1, preset: 'throw', sw: 200, sh: 241, mw: 50, mh: 60, unit: 'in' };
   app.innerHTML = `
   <h1>Text to pattern</h1>
   <p class="small"><a href="#/howto/text">Tips for text patterns</a></p>
   <div class="designer">
-    <div class="card" style="display:grid;gap:12px">
-      <h2 style="margin:0">1. Yarn, hook and stitch</h2>
+    <div class="card" style="display:grid;gap:10px">
+      <details class="step" data-step="1" ${t.step === 1 ? 'open' : ''}><summary><b>1. Yarn, hook and stitch</b><span class="recap" id="rc1"></span></summary><div class="stepbody">
       <div class="grid2">
         <label class="field">Technique<select id="tc">${TECH_KEYS.map(k => `<option value="${k}" ${k === t.tech ? 'selected' : ''}>${E.TECHS[k].name}</option>`).join('')}</select></label>
         <label class="field">Yarn weight<select id="yw">${E.WEIGHTS.map(w => `<option value="${w.id}" ${w.id === t.weight ? 'selected' : ''}>${w.name}</option>`).join('')}</select></label>
@@ -743,18 +762,22 @@ function renderText() {
         <label class="field">Rows per 4 in<input id="gr" type="number" step="0.5" min="1" inputmode="decimal" value="${t.gr}" placeholder="estimate"></label>
       </div></details>
       <p class="small mut" id="gnote"></p>
-
-      <h2 style="margin:8px 0 0">2. Size</h2>
-      <label class="field">Size by<select id="smd">${SIZE_MODES.map(([k, n]) => `<option value="${k}" ${k === t.mode ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+<div class="row"><button class="btn sm" type="button" data-next="2">Next: Size</button></div>
+      </div></details>
+      <details class="step" data-step="2" ${t.step === 2 ? 'open' : ''}><summary><b>2. Size</b><span class="recap" id="rc2"></span></summary><div class="stepbody">
+      <div class="techs" role="group" aria-label="Size by" style="margin:0">${SIZE_MODES.map(([k, n]) => `<button type="button" data-smd="${k}" aria-pressed="${k === t.mode}">${n.replace(/ \(.*/, '')}</button>`).join('')}</div>
+      <select id="smd" hidden>${SIZE_MODES.map(([k, n]) => `<option value="${k}" ${k === t.mode ? 'selected' : ''}>${n}</option>`).join('')}</select>
       <div id="m-fit"><label class="tg"><input type="checkbox" id="aut" ${t.auto ? 'checked' : ''}> Smallest letters this font needs to read clearly</label></div>
-      <div id="m-preset" style="display:grid;gap:8px"><label class="field">Finished size${sizePick('pre', t.preset)}</label><label class="tg"><input type="checkbox" id="land" ${t.land ? 'checked' : ''}> Turn it sideways (wider than tall)</label></div>
+      <div id="m-preset" style="display:grid;gap:8px">${presetChips('pre', t.preset)}<label class="tg"><input type="checkbox" id="land" ${t.land ? 'checked' : ''}> Turn it sideways (wider than tall)</label></div>
       <div id="m-count" class="grid2"><label class="field"><span id="swl">Stitches</span> across<input id="sw" type="number" min="5" max="800" inputmode="numeric" value="${t.sw}"></label><label class="field">Rows<input id="sh" type="number" min="5" max="1000" inputmode="numeric" value="${t.sh}"></label></div>
       <div id="m-measure" class="grid2"><label class="field">Width<input id="mw" type="number" min="1" step="0.5" inputmode="decimal" value="${t.mw}"></label><label class="field">Height<input id="mh" type="number" min="1" step="0.5" inputmode="decimal" value="${t.mh}"></label><label class="field">Units<select id="un"><option value="in" ${t.unit === 'in' ? 'selected' : ''}>inches</option><option value="cm" ${t.unit === 'cm' ? 'selected' : ''}>cm</option></select></label></div>
       <label class="field" id="scl">Letter size (the piece stays the same size)<input id="sc" type="range" min="20" max="100" step="5" value="${t.scale}" style="accent-color:var(--acc)"><span class="small mut" id="scv"></span></label>
       <div id="lockw"><button class="btn sm" type="button" id="lock">Keep this size so I can scale the letters</button></div>
       <p class="note" id="sznote" style="margin:0"></p>
 
-      <h2 style="margin:8px 0 0">3. Words</h2>
+<div class="row"><button class="btn sm" type="button" data-next="3">Next: Words and font</button></div>
+      </div></details>
+      <details class="step" data-step="3" ${t.step === 3 ? 'open' : ''}><summary><b>3. Words and font</b><span class="recap" id="rc3"></span></summary><div class="stepbody">
       <label class="field">Text (each line becomes a row of words)<textarea id="tx">${esc(t.text)}</textarea></label>
       <label class="field">Font<select id="fo">${FONTS.map(([v, n]) => `<option value="${esc(v)}" ${v === t.font ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
       <div class="small mut" id="fnote" aria-live="polite"></div>
@@ -764,12 +787,9 @@ function renderText() {
         <label class="field">Space between lines<input id="lg" type="number" min="0" max="80" value="${t.lineGap}" inputmode="numeric"></label>
         <label class="field">Line alignment<select id="al">${['left', 'center', 'right'].map(a => `<option ${a === t.align ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
       </div>
-      <div class="field"><span id="pdl">Margins (stitches and rows of background)</span>
-        <div class="grid2" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-          ${[['padT', 'Top'], ['padB', 'Bottom'], ['padL', 'Left'], ['padR', 'Right']].map(([k, n]) => `<label class="field">${n}<input id="${k}" data-mg type="number" min="0" max="200" value="${t[k] != null ? t[k] : t.pad}" inputmode="numeric"></label>`).join('')}
-        </div>
-        <label class="tg"><input type="checkbox" id="msame" ${t.same ? 'checked' : ''}> Same on all sides</label>
-      </div>
+<div class="row"><button class="btn sm" type="button" data-next="4">Next: Look</button></div>
+      </div></details>
+      <details class="step" data-step="4" ${t.step === 4 ? 'open' : ''}><summary><b>4. Look: thickness, style, colors, margins</b><span class="recap" id="rc4"></span></summary><div class="stepbody">
       <div class="grid2">
         <label class="field">Letter thickness<select id="thk">${THICK.map(([v, n]) => `<option value="${v}" ${v === +t.thick ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label class="field">Letter style<select id="lk"></select></label>
@@ -785,6 +805,13 @@ function renderText() {
       </div>
       <label class="tg" id="spl"><input type="checkbox" id="spc" ${t.special ? 'checked' : ''}> Smooth edges with special stitches</label>
       <label class="tg" id="sml"><input type="checkbox" id="smo" ${t.smooth ? 'checked' : ''}> Round the corners of block letters</label>
+      <div class="field"><span id="pdl">Margins (stitches and rows of background)</span>
+        <div class="grid2" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+          ${[['padT', 'Top'], ['padB', 'Bottom'], ['padL', 'Left'], ['padR', 'Right']].map(([k, n]) => `<label class="field">${n}<input id="${k}" data-mg type="number" min="0" max="200" value="${t[k] != null ? t[k] : t.pad}" inputmode="numeric"></label>`).join('')}
+        </div>
+        <label class="tg"><input type="checkbox" id="msame" ${t.same ? 'checked' : ''}> Same on all sides</label>
+      </div>
+      </div></details>
       <label class="field">Pattern name<input id="nm" value="${esc(t.name)}" placeholder="Name it (or leave blank to use the words)"></label>
       <button class="btn pri" type="button" id="mk">Make pattern</button>
     </div>
@@ -844,6 +871,10 @@ function renderText() {
     show();
     const { est, g } = gaugeNow(); gUsed = g;
     $('#gnote').textContent = `${+t.gs || +t.gr ? 'Your swatch' : 'Estimated gauge'}: ${g.sts} ${t.tech === 'interlock' || t.tech === 'filet' ? 'squares' : 'stitches'} × ${g.rows} rows per 4 in with a ${E.hookName(E.hookOf(t.weight, t))} hook.${+t.gs || +t.gr ? '' : ' Swatch to check.'}`;
+    const wn = E.WEIGHTS.find(w => w.id === t.weight).name, ti = E.TECHS[t.tech].short;
+    $('#rc1').textContent = `${ti} · ${wn} · ${E.hookName(E.hookOf(t.weight, t))}${t.tech === 'tapestry' ? ' · ' + t.stitch : ''}`;
+    const lookName = (LOOKS.find(x => x[0] === t.look) || LOOKS[0])[1].replace(/ \(.*/, ''), thName = (THICK.find(x => x[0] === +t.thick) || THICK[1])[1];
+    $('#rc4').textContent = `${lookName} · ${thName.toLowerCase()} · margins ${t.padT}/${t.padB}/${t.padL}/${t.padR}`;
     if (!t.text.trim()) { grid = null; $('#mos').textContent = 'Type some words to see a preview.'; $('#fnote').textContent = ''; $('#sznote').textContent = ''; return; }
     const mosaic = t.tech === 'overlay' || t.tech === 'inset', o = { ...t, thick: 0, look: 'solid', width: 0, ratio: g.sts / g.rows, smooth: t.smooth && !mosaic }, oLook = { ...o, thick: t.thick, look: t.look }; // size and fonts are picked from the letters as drawn; thickness and style never change them
     const tg = target(g);
@@ -879,6 +910,8 @@ function renderText() {
     const p = { id: 'preview', grid, palette: pal(), b: 1, dirty: true, v: Date.now(), stitch: t.stitch, hook: t.hook || undefined, special: t.special && t.tech === 'overlay' };
     const W = grid[0].length, H = grid.length, win = W / g.sts * 4, hin = H / g.rows * 4, rc = E.rowCount(t.tech, W, t.stitch);
     $('#sz').textContent = `${fmt(win)} × ${fmt(hin)} in · ${fmt(win * 2.54)} × ${fmt(hin * 2.54)} cm`;
+    $('#rc2').textContent = `${(SIZE_MODES.find(x => x[0] === t.mode) || SIZE_MODES[0])[1].replace(/ \(.*/, '')}${tg && tg.label ? ': ' + tg.label.replace(/ \(.*/, '') : ''} · ${W} × ${H} · ${fmt(win)} × ${fmt(hin)} in`;
+    $('#rc3').textContent = `"${t.text.split('\n').join(' / ').slice(0, 40)}" · ${fontName(used)} · ${hUse} rows tall`;
     $('#szinfo').textContent = `${W} ${t.tech === 'interlock' || t.tech === 'filet' ? 'squares' : 'stitches'} × ${H} rows in ${E.WEIGHTS.find(w => w.id === t.weight).name.toLowerCase()} yarn with a ${E.hookName(E.hookOf(t.weight, t))} hook (estimate).`;
     $('#sznote').innerHTML = (tg && tg.label ? `${esc(tg.label)}: ` : '') + `every row is ${rc.perRow} ${rc.unit}${rc.chain ? `, starting from a chain of ${rc.chain}` : ''}, and there are ${H} rows. The chart uses all ${(W * H).toLocaleString()} squares${tg ? ': the words sit inside your margins and the background fills every stitch around them' : ''}.` + (tg && tg.asked && tg.asked !== H && mosaic ? ` Mosaic needs an odd number of rows, so it's ${H} instead of ${tg.asked}.` : '');
     drawPv(p, t.tech, t.weight);
@@ -892,7 +925,11 @@ function renderText() {
   const later = () => { clearTimeout(timer); timer = setTimeout(upd, 200); };
   $$('input,select,textarea', app).forEach(el => { el.addEventListener('input', later); el.addEventListener('change', later); });
   $('#fo').addEventListener('change', () => { t.font = $('#fo').value; });
-  $('#lock').onclick = () => { if (!grid) return; $('#smd').value = 'count'; $('#sw').value = grid[0].length; $('#sh').value = grid.length; t.scale = 100; $('#sc').value = 100; upd(); toast(`Size kept at ${grid[0].length} × ${grid.length}. Slide Letter size to scale the letters.`); };
+  $$('details.step').forEach(d => d.addEventListener('toggle', () => { if (d.open) { t.step = +d.dataset.step; $$('details.step').forEach(x => { if (x !== d) x.open = false; }); } }));
+  $$('[data-next]').forEach(b => b.onclick = () => { const d = $(`details.step[data-step="${b.dataset.next}"]`); d.open = true; d.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+  $$('[data-smd]').forEach(b => b.onclick = () => { $('#smd').value = b.dataset.smd; $$('[data-smd]').forEach(x => x.setAttribute('aria-pressed', x === b)); upd(); });
+  wireChips(app, () => upd());
+  $('#lock').onclick = () => { if (!grid) return; $('#smd').value = 'count'; $$('[data-smd]').forEach(x => x.setAttribute('aria-pressed', x.dataset.smd === 'count')); $('#sw').value = grid[0].length; $('#sh').value = grid.length; t.scale = 100; $('#sc').value = 100; upd(); toast(`Size kept at ${grid[0].length} × ${grid.length}. Slide Letter size to scale the letters.`); };
   $$('[data-mg]').forEach(el => el.addEventListener('input', () => { if ($('#msame').checked) $$('[data-mg]').forEach(x => { if (x !== el) x.value = el.value; }); }));
   $('#msame').addEventListener('change', e => { if (e.target.checked) { const v = $('#padT').value; $$('[data-mg]').forEach(x => { x.value = v; }); } });
   editable($('#bgn'), v => { t.bgName = v; }); editable($('#fgn'), v => { t.fgName = v; }); editable($('#acn'), v => { t.acName = v; });
