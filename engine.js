@@ -326,17 +326,25 @@ function blockLine(o, line) {
   const h = Math.max(7, Math.round(o.height)), ratio = o.ratio > 1.15 ? o.ratio : 1, bold = o.font === 'block-bold';
   const F = o.font === 'block-chunky' ? Object.assign({}, window.BLOCK_FONT, window.CHUNKY_FONT) : window.BLOCK_FONT;
   const glyphs = Array.from(line.toUpperCase()).map(ch => F[ch] || F['?']);
-  const base = Math.floor(h / 7), share = (n, size, weights, order) => { // split n cells of 'size' into bands, extra going to the least-inked ones
-    const out = new Array(size).fill(Math.floor(n / size)); let extra = n - out[0] * size;
-    const rank = [...Array(size).keys()].sort((a, b) => weights[a] - weights[b] || order(a) - order(b));
-    for (let i = 0; extra > 0; i = (i + 1) % size, extra--) out[rank[i]]++;
+  const base = Math.max(1, Math.round(h / 7));
+  // split n cells over bands: "bar" bands (the strokes) get the stroke size, the open bands share what's left
+  const split = (n, size, ink, stroke, order, odd) => {
+    const mx = Math.max(...ink), bar = [...Array(size).keys()].map(i => mx > 0 && ink[i] >= mx * 0.6), nb = bar.filter(Boolean).length, no = size - nb;
+    if (!no || !nb) { const out = new Array(size).fill(Math.floor(n / size)); let x = n - out[0] * size; const rk = [...Array(size).keys()].sort((a, b) => ink[a] - ink[b] || order(a) - order(b)); for (let i = 0; x > 0; i = (i + 1) % size, x--) out[rk[i]]++; return out; }
+    let b = Math.max(1, stroke); if (odd && b % 2 === 0) b = n - nb * (b + 1) >= no ? b + 1 : b - 1;
+    while (b > 1 && n - nb * b < no) b -= odd ? 2 : 1;
+    b = Math.max(1, b);
+    const out = bar.map(x => x ? b : 0), openIdx = [...Array(size).keys()].filter(i => !bar[i]).sort((a, b2) => ink[a] - ink[b2] || order(a) - order(b2));
+    let rest = n - nb * b; openIdx.forEach(i => { out[i] = 1; }); rest -= no;
+    if (odd) { for (let i = 0; rest >= 2; i = (i + 1) % no, rest -= 2) out[openIdx[i]] += 2; if (rest > 0) { out[openIdx[0]] += rest; rest = 0; } }
+    else { for (let i = 0; rest > 0; i = (i + 1) % no, rest--) out[openIdx[i]]++; }
     return out;
   };
   // rows: one set for the whole line so letters line up
   const rowInk = new Array(7).fill(0); glyphs.forEach(g => g.forEach((r, i) => { for (const ch of r) if (ch === '#') rowInk[i]++; }));
-  const pref = [1, 5, 2, 4, 3, 0, 6], rowH = share(h, 7, rowInk, a => pref.indexOf(a));
+  const pref = [1, 5, 2, 4, 3, 0, 6], rowH = split(h, 7, rowInk, base, a => pref.indexOf(a), !!o.odd);
   const rowY = [0]; rowH.forEach(v => rowY.push(rowY[rowY.length - 1] + v));
-  const colsFor = g => { const n = g[0].length, want = Math.max(n, Math.round(n * (h / 7) * ratio * (bold ? 1.5 : 1))), ink = [...Array(n).keys()].map(c => g.reduce((v, r) => v + (r[c] === '#'), 0)); return share(want, n, ink, a => Math.abs(a - (n - 1) / 2)); };
+  const colsFor = g => { const n = g[0].length, k = (h / 7) * ratio * (bold ? 1.5 : 1), want = Math.max(n, Math.round(n * k)), ink = [...Array(n).keys()].map(c => g.reduce((v, r) => v + (r[c] === '#'), 0)); return split(want, n, ink, Math.max(1, Math.round(k)), a => Math.abs(a - (n - 1) / 2), false); };
   const colW = glyphs.map(colsFor);
   let width = 0; colW.forEach((cw, i) => { width += cw.reduce((a, b) => a + b, 0) + (i ? o.spacing : 0); });
   const bm = Array.from({length: h}, () => new Array(width).fill(0));
@@ -461,11 +469,12 @@ E.textToGrid = async (o) => {
   const hs = lines.map((_, i) => Math.max(5, Math.round((o.heights && o.heights[i]) || o.height)));
   const lineO = i => ({...o, height: hs[i], spacing: o.autoSp ? E.autoSpacing(o.font, hs[i]).spacing : o.spacing});
   const bitmaps = lines.map((line, i) => { const oi = lineO(i); return block ? blockLine(oi, line) : line.trim() ? fontLine(oi, line, 8).bm : Array.from({length: oi.height}, () => [0]); }).map((b, i) => E.letterLook(b, lineO(i)));
-  const gapAt = i => o.autoSp ? E.autoSpacing(o.font, Math.min(hs[i-1], hs[i])).lineGap : o.lineGap;
+  const oddUp = v => o.odd && v % 2 === 0 ? v + 1 : v; // mosaic: every solid band an odd number of rows
+  const gapAt = i => oddUp(Math.max(o.odd ? 1 : 0, o.autoSp ? E.autoSpacing(o.font, Math.min(hs[i-1], hs[i])).lineGap : o.lineGap));
   // stack lines
   const lineW = bitmaps.map(b => b[0] ? b[0].length : 0);
   const contentW = Math.max(1, ...lineW);
-  const M = E.margins(o);
+  const M = E.margins(o); if (o.odd) { M.t = oddUp(M.t); M.b = oddUp(M.b); }
   const W = Math.max(o.width || 0, contentW + M.l + M.r);
   const out = [];
   const blank = () => new Array(W).fill(0);
@@ -513,7 +522,7 @@ const MINH = {'Abril Fatface':26, 'Graduate':20, 'Stardos Stencil':24, 'Patrick 
 E.THIN = THIN; E.MINH = MINH;
 const fitMemo = new Map();
 E.fontFit = async (o, tech) => {
-  const key = JSON.stringify([o.text, o.font, o.height, o.spacing, o.bold, o.threshold, o.ratio, o.smooth, o.width, o.pad, o.padT, o.padB, o.padL, o.padR, o.thick, o.autoSp, tech]);
+  const key = JSON.stringify([o.odd, o.text, o.font, o.height, o.spacing, o.bold, o.threshold, o.ratio, o.smooth, o.width, o.pad, o.padT, o.padB, o.padL, o.padR, o.thick, o.autoSp, tech]);
   if (fitMemo.has(key)) return fitMemo.get(key);
   if (o.autoSp) o = {...o, spacing: E.autoSpacing(o.font, o.height).spacing};
   const block = o.font.startsWith('block'), lines = o.text.split('\n').filter(l => l.trim()), bad = (why, hard) => ({ok:false, why, hard});
@@ -535,7 +544,7 @@ E.fontFit = async (o, tech) => {
       if (!block) { const got = shape(...flat(bm)); if (!same(got, want, slack)) return bad(small); if (r.err > E.ERR) return bad('too small'); }
       else if (o.thick) { if (!same(shape(...flat(bm)), want, 0)) return bad(small); }
       if (tech === 'overlay' || tech === 'inset') {
-        const w = bm[0].length, pad = Math.max(3, o.pad), g = [...Array(pad).fill('0'.repeat(w+6)), ...bm.map(q => '000' + q.join('') + '000'), ...Array(pad).fill('0'.repeat(w+6))];
+        const w = bm[0].length, pad = Math.max(3, o.pad) | 1, g = [...Array(pad).fill('0'.repeat(w+6)), ...bm.map(q => '000' + q.join('') + '000'), ...Array(pad).fill('0'.repeat(w+6))];
         const m = E.mosaic({grid: g, palette: [{},{}], b: 1, dirty: true});
         const cells = m.cells.slice().reverse().map(q => q.slice(1, -1)), got = shape(...flat(cells));
         if (!same(got, want, slack)) return bad(small);
@@ -554,7 +563,7 @@ E.fontMin = async (o, tech, alive) => {
 // ---------- automatic layout: which words go on which line, and how tall each line is
 const wMemo = new Map();
 const lineWidth = async (o, s, h) => { // stitches across for one line at letter height h, no margins
-  const key = JSON.stringify([s, h, o.font, o.spacing, o.autoSp, o.ratio, o.threshold, o.bold, o.smooth]);
+  const key = JSON.stringify([s, h, o.font, o.spacing, o.autoSp, o.ratio, o.threshold, o.bold, o.smooth, o.odd]);
   if (!wMemo.has(key)) { const g = await E.textToGrid({...o, lines: [s], heights: null, height: h, pad: 0, padT: 0, padB: 0, padL: 0, padR: 0, width: 0, look: 'solid', thick: 0}); if (wMemo.size > 3000) wMemo.clear(); wMemo.set(key, g[0].length); }
   return wMemo.get(key);
 };
@@ -600,7 +609,7 @@ E.fillHeights = async (o, lines, W, H, h, scale) => {
 // biggest letter height whose words fit inside W stitches x H rows (with the margin)
 const fhMemo = new Map();
 E.fitHeight = async (o, W, H) => {
-  const key = JSON.stringify([o.text, o.font, o.spacing, o.lineGap, o.pad, o.padT, o.padB, o.padL, o.padR, o.bold, o.threshold, o.ratio, o.smooth, o.thick, o.look, o.autoSp, W, H]);
+  const key = JSON.stringify([o.odd, o.text, o.font, o.spacing, o.lineGap, o.pad, o.padT, o.padB, o.padL, o.padR, o.bold, o.threshold, o.ratio, o.smooth, o.thick, o.look, o.autoSp, W, H]);
   if (fhMemo.has(key)) return fhMemo.get(key);
   const fits = async h => { const g = await E.textToGrid({...o, height: h, width: 0}); return g[0].length <= W && g.length <= H; };
   const block = o.font.startsWith('block');
@@ -615,7 +624,7 @@ E.fontLeast = async (o, tech, alive) => {
   return 0;
 };
 // put a text grid in the middle of exactly W x H, background filling the rest
-E.placeIn = (grid, W, H) => { const out = grid.map(r => r.length < W ? r.padEnd(W, '0') : r.slice(0, W)); const extra = H - out.length, top = Math.max(0, Math.floor(extra / 2)), blank = '0'.repeat(W); return [...Array(top).fill(blank), ...out, ...Array(Math.max(0, extra - top)).fill(blank)].slice(0, H); };
+E.placeIn = (grid, W, H, odd) => { const out = grid.map(r => r.length < W ? r.padEnd(W, '0') : r.slice(0, W)); const extra = H - out.length; let top = Math.max(0, Math.floor(extra / 2)); if (odd && top % 2 === 1) top = top + 1 <= extra ? top + 1 : top - 1; top = Math.max(0, top); const blank = '0'.repeat(W); return [...Array(top).fill(blank), ...out, ...Array(Math.max(0, extra - top)).fill(blank)].slice(0, H); }; // mosaic: added rows come in pairs on top so the bands keep their odd heights
 // empty rows and columns of one color around a chart
 E.marginsOf = (grid, bg) => { const c = String(bg), H = grid.length, W = grid[0].length, rowE = r => [...grid[r]].every(x => x === c), colE = j => grid.every(r => r[j] === c); let t = 0, b = 0, l = 0, r = 0; while (t < H && rowE(t)) t++; if (t === H) return {t: H, b: 0, l: W, r: 0}; while (rowE(H-1-b)) b++; while (colE(l)) l++; while (colE(W-1-r)) r++; return {t, b, l, r}; };
 function trim(bm){

@@ -743,7 +743,7 @@ function wireChips(root, onPick) {
 const SIZE_MODES = [['fit', 'Fit to the words (the font decides)'], ['preset', 'Standard size'], ['count', 'Stitch count'], ['measure', 'Measurement']];
 function renderText() {
   document.title = 'Text to pattern · Crochet Hub';
-  const t = textState = textState || { text: 'Hello\nfriend', font: 'block', height: 21, spacing: 3, lineGap: 9, align: 'center', pad: 9, padT: 9, padB: 9, padL: 9, padR: 9, same: true, width: 0, bold: false, threshold: 45, thick: 0, look: 'solid', bg: '#f2ece4', fg: '#7b3f6e', ac: '#e0a33b', bgName: 'Background', fgName: 'Letters', acName: 'Outline', tech: 'overlay', weight: S.settings.weight, hook: 0, gs: '', gr: '', name: '', stitch: 'sc', special: true, smooth: true, mode: 'fit', auto: true, scale: 100, step: 1, breaks: 'auto', fill: false, autoSp: true, preset: 'throw', sw: 200, sh: 241, mw: 50, mh: 60, unit: 'in' };
+  const t = textState = textState || { text: 'Hello\nfriend', font: 'block', height: 21, spacing: 3, lineGap: 9, align: 'center', pad: 9, padT: 9, padB: 9, padL: 9, padR: 9, same: true, width: 0, bold: false, threshold: 45, thick: 0, look: 'solid', bg: '#f2ece4', fg: '#7b3f6e', ac: '#e0a33b', bgName: 'Background', fgName: 'Letters', acName: 'Outline', tech: 'overlay', weight: S.settings.weight, hook: 0, gs: '', gr: '', name: '', stitch: 'sc', special: true, smooth: true, mode: 'fit', auto: true, scale: 100, step: 1, breaks: 'auto', fill: false, autoSp: true, autoM: true, preset: 'throw', sw: 200, sh: 241, mw: 50, mh: 60, unit: 'in' };
   app.innerHTML = `
   <h1>Text to pattern</h1>
   <p class="small"><a href="#/howto/text">Tips for text patterns</a></p>
@@ -773,10 +773,11 @@ function renderText() {
       <details class="step" data-step="3" ${t.step === 3 ? 'open' : ''}><summary><b>3. Size and margins</b><span class="recap" id="rc3"></span></summary><div class="stepbody">
       <div class="techs" role="group" aria-label="Size by" style="margin:0">${SIZE_MODES.map(([k, n]) => `<button type="button" data-smd="${k}" aria-pressed="${k === t.mode}">${n.replace(/ \(.*/, '')}</button>`).join('')}</div>
       <select id="smd" hidden>${SIZE_MODES.map(([k, n]) => `<option value="${k}" ${k === t.mode ? 'selected' : ''}>${n}</option>`).join('')}</select>
-      <div id="m-fit"><label class="tg"><input type="checkbox" id="aut" ${t.auto ? 'checked' : ''}> Smallest letters this font needs to read clearly</label></div>
+      <p id="m-fit" class="small mut" style="margin:0">The piece will be just big enough for your words. You can set the letter height in step 4.</p>
       <div id="m-preset" style="display:grid;gap:8px">${presetChips('pre', t.preset)}<span class="small mut" id="psnote"></span><label class="tg"><input type="checkbox" id="land" ${t.land ? 'checked' : ''}> Turn it sideways (wider than tall)</label></div>
       <div id="m-count" class="grid2"><label class="field"><span id="swl">Stitches</span> across<input id="sw" type="number" min="5" max="800" inputmode="numeric" value="${t.sw}"></label><label class="field">Rows<input id="sh" type="number" min="5" max="1000" inputmode="numeric" value="${t.sh}"></label></div>
       <div id="m-measure" class="grid2"><label class="field">Width<input id="mw" type="number" min="1" step="0.5" inputmode="decimal" value="${t.mw}"></label><label class="field">Height<input id="mh" type="number" min="1" step="0.5" inputmode="decimal" value="${t.mh}"></label><label class="field">Units<select id="un"><option value="in" ${t.unit === 'in' ? 'selected' : ''}>inches</option><option value="cm" ${t.unit === 'cm' ? 'selected' : ''}>cm</option></select></label></div>
+      <label class="tg"><input type="checkbox" id="amg" ${t.autoM ? 'checked' : ''}> Automatic margins (in proportion to the piece)</label>
       <div class="field"><span id="pdl">Margins (stitches and rows of background)</span>
         <div class="grid2" style="grid-template-columns:repeat(2,minmax(0,1fr))">
           ${[['padT', 'Top'], ['padB', 'Bottom'], ['padL', 'Left'], ['padR', 'Right']].map(([k, n]) => `<label class="field">${n}<input id="${k}" data-mg type="number" min="0" max="200" value="${t[k] != null ? t[k] : t.pad}" inputmode="numeric"></label>`).join('')}
@@ -787,21 +788,26 @@ function renderText() {
       <div class="row"><button class="btn sm" type="button" data-next="4">Next: Lines and font</button></div>
       </div></details>
       <details class="step" data-step="4" ${t.step === 4 ? 'open' : ''}><summary><b>4. Lines and font</b><span class="recap" id="rc4"></span></summary><div class="stepbody">
-      <div class="field">Lines<div class="techs" role="group" aria-label="Lines" style="margin:0"><button type="button" data-br="auto" aria-pressed="${t.breaks === 'auto'}">Best fit for my size</button><button type="button" data-br="mine" aria-pressed="${t.breaks === 'mine'}">Keep my line breaks</button></div><span class="small mut" id="brnote"></span></div>
-      <div class="field">Line sizes<div class="techs" role="group" aria-label="Line sizes" style="margin:0"><button type="button" data-fl="0" aria-pressed="${!t.fill}">All the same</button><button type="button" data-fl="1" aria-pressed="${!!t.fill}">Fill each line (short lines get bigger)</button></div></div>
+      <div class="field" id="brw">Lines<div class="techs" role="group" aria-label="Lines" style="margin:0"><button type="button" data-br="auto" aria-pressed="${t.breaks === 'auto'}">Best fit for my size</button><button type="button" data-br="mine" aria-pressed="${t.breaks === 'mine'}">As I typed them</button></div><span class="small mut" id="brnote"></span></div>
+      <label class="tg"><input type="checkbox" id="fll" ${t.fill ? 'checked' : ''}> Make shorter lines bigger so every line fills the width (poster style)</label>
       <label class="field">Font<select id="fo">${FONTS.map(([v, n]) => `<option value="${esc(v)}" ${v === t.font ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
       <div class="small mut" id="fnote" aria-live="polite"></div>
       <div class="grid2">
+        <label class="tg" id="autl" style="grid-column:1/-1"><input type="checkbox" id="aut" ${t.auto ? 'checked' : ''}> Smallest letters this font reads clearly at</label>
         <label class="field" id="lhl">Letter height (rows)<input id="lh" type="number" min="5" max="120" step="1" value="${t.height}" inputmode="numeric"></label>
-        <label class="field">Line alignment<select id="al">${['left', 'center', 'right'].map(a => `<option ${a === t.align ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
       </div>
       <label class="field" id="scl">Letter size (the piece stays the same size)<input id="sc" type="range" min="20" max="100" step="5" value="${t.scale}" style="accent-color:var(--acc)"><span class="small mut" id="scv"></span></label>
       <div id="lockw"><button class="btn sm" type="button" id="lock">Keep this size so I can scale the letters</button></div>
+      <details class="how"><summary>Spacing and alignment</summary><div style="display:grid;gap:10px;margin-top:8px">
       <label class="tg"><input type="checkbox" id="asp" ${t.autoSp ? 'checked' : ''}> Automatic spacing (grows and shrinks with the letters)</label>
       <div class="grid2">
         <label class="field">Space between letters<input id="ls" type="number" min="0" max="40" value="${t.spacing}" inputmode="numeric"></label>
         <label class="field">Space between lines<input id="lg" type="number" min="0" max="80" value="${t.lineGap}" inputmode="numeric"></label>
       </div>
+      <div class="grid2">
+        <label class="field">Line alignment<select id="al">${['left', 'center', 'right'].map(a => `<option ${a === t.align ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
+      </div>
+      </div></details>
       <div class="row"><button class="btn sm" type="button" data-next="5">Next: Look and colors</button></div>
       </div></details>
       <details class="step" data-step="5" ${t.step === 5 ? 'open' : ''}><summary><b>5. Look and colors</b><span class="recap" id="rc5"></span></summary><div class="stepbody">
@@ -865,13 +871,13 @@ function renderText() {
     $('#stnote').textContent = t.tech === 'tapestry' ? 'Sc is the most square; hdc and dc are taller, so letters get stretched across to keep their shape.' : `Stitches: ${E.techStitch(t.tech)}. That comes with the technique.`;
     $('#gsl').textContent = unit; $('#swl').textContent = unit;
     SIZE_MODES.forEach(([k]) => { $('#m-' + k).hidden = k !== t.mode; });
-    $('#lhl').hidden = t.mode !== 'fit' || t.auto; $('#ls').disabled = $('#lg').disabled = t.autoSp; $('#scl').hidden = t.mode === 'fit'; $('#lockw').hidden = t.mode !== 'fit'; $('#pdl').textContent = t.mode === 'fit' ? 'Margins (stitches and rows of background)' : 'Smallest margins (extra space is shared so the words stay centered between them)';
+    $('#autl').hidden = t.mode !== 'fit'; $('#lhl').hidden = t.mode !== 'fit' || t.auto; $('#brw').hidden = t.mode === 'fit'; $('#ls').disabled = $('#lg').disabled = t.autoSp; $$('[data-mg]').forEach(x => { x.disabled = t.autoM; }); $('#msame').disabled = t.autoM; $('#scl').hidden = t.mode === 'fit'; $('#lockw').hidden = t.mode !== 'fit'; $('#pdl').textContent = t.mode === 'fit' ? 'Margins (stitches and rows of background)' : 'Smallest margins (extra space is shared so the words stay centered between them)';
   };
   // after each preview: grey out choices that can't work with what's picked above them
   const paintSmall = box => $$('[data-ps]', box).forEach(b => { const s = (box._small || {})[b.dataset.ps]; b.classList.toggle('toosmall', !!s); b.title = s ? 'Too small for these words in this technique and yarn' : ''; });
   const narrowLater = async (o, h, g, alive) => {
     // thickness: options that would close up these letters
-    for (const op of $$('#thk option')) { const k = +op.value; if (!k) { op.disabled = false; continue; } const r = await E.fontFit({ ...o, height: h, thick: k, width: 0 }, t.tech); if (!alive()) return; op.disabled = !r.ok && k !== +t.thick; op.textContent = (THICK.find(x => x[0] === k) || [0, ''])[1] + (r.ok ? '' : ' (closes up these letters)'); }
+    for (const op of $$('#thk option')) { const k = +op.value; if (!k) { op.disabled = false; continue; } const r = await E.fontFit({ ...o, height: h, thick: k, width: 0 }, t.tech); if (!alive()) return; op.disabled = !r.ok && k !== +t.thick; op.textContent = (THICK.find(x => x[0] === k) || [0, ''])[1] + (r.ok ? '' : k < 0 ? ' (breaks these letters)' : ' (closes up these letters)'); }
     // sizes: which standard sizes are too small for these words in this technique and yarn
     const box = $('.pchips[data-for="pre"]'); if (!box || !t.text.trim()) return;
     const ob = { ...o, font: 'block', autoSp: true }, least = await E.fontLeast({ ...ob, height: 7 }, t.tech, alive); if (!alive() || !least) return;
@@ -885,7 +891,7 @@ function renderText() {
     }
     box._small = tooSmall; paintSmall(box);
     if (!box._wired) { box._wired = true; box.addEventListener('click', () => setTimeout(() => paintSmall(box), 0)); }
-    const n = Object.values(tooSmall).filter(Boolean).length; const note = $('#psnote'); if (note) note.textContent = n ? `Faded sizes are too small for these words with this technique and yarn (${n} of ${E.SIZES.length}).` : '';
+    const n = Object.values(tooSmall).filter(Boolean).length; const note = $('#psnote'); if (note) note.textContent = n ? `Crossed-out sizes are too small for these words with this technique and yarn, even in block letters.` : '';
   };
   const upd = async keep => {
     if (!$('#tx') || !$('#smd')) return;
@@ -896,7 +902,7 @@ function renderText() {
     else { const w = E.WEIGHTS.find(x => x.id === t.weight); t.hook = +$('#hk').value === w.mm ? 0 : +$('#hk').value; }
     t.gs = $('#gs').value; t.gr = $('#gr').value;
     t.stitch = $('#sti').value; t.special = $('#spc').checked; t.smooth = $('#smo').checked;
-    t.autoSp = $('#asp').checked; t.mode = $('#smd').value; t.auto = $('#aut').checked; t.scale = +$('#sc').value || 100; t.preset = $('#pre').value; t.land = $('#land').checked; t.sw = +$('#sw').value || 0; t.sh = +$('#sh').value || 0; t.mw = +$('#mw').value || 0; t.mh = +$('#mh').value || 0; t.unit = $('#un').value;
+    t.autoSp = $('#asp').checked; t.autoM = $('#amg').checked; t.fill = $('#fll').checked; t.mode = $('#smd').value; t.auto = $('#aut').checked; t.scale = +$('#sc').value || 100; t.preset = $('#pre').value; t.land = $('#land').checked; t.sw = +$('#sw').value || 0; t.sh = +$('#sh').value || 0; t.mw = +$('#mw').value || 0; t.mh = +$('#mh').value || 0; t.unit = $('#un').value;
     show();
     const { est, g } = gaugeNow(); gUsed = g;
     $('#gnote').textContent = `${+t.gs || +t.gr ? 'Your swatch' : 'Estimated gauge'}: ${g.sts} ${t.tech === 'interlock' || t.tech === 'filet' ? 'squares' : 'stitches'} × ${g.rows} rows per 4 in with a ${E.hookName(E.hookOf(t.weight, t))} hook.${+t.gs || +t.gr ? '' : ' Swatch to check.'}`;
@@ -905,46 +911,68 @@ function renderText() {
     $('#rc1').textContent = `${ti} · ${wn} · ${E.hookName(E.hookOf(t.weight, t))}${t.tech === 'tapestry' ? ' · ' + t.stitch : ''}`;
     const lookName = (LOOKS.find(x => x[0] === t.look) || LOOKS[0])[1].replace(/ \(.*/, ''), thName = (THICK.find(x => x[0] === +t.thick) || THICK[1])[1];
     $('#rc5').textContent = `${lookName} · ${thName.toLowerCase()}`;
-    if (!t.text.trim()) { grid = null; $('#mos').textContent = 'Type some words to see a preview.'; $('#fnote').textContent = ''; $('#sznote').textContent = ''; return; }
-    const mosaic = t.tech === 'overlay' || t.tech === 'inset', o = { ...t, thick: 0, look: 'solid', width: 0, ratio: g.sts / g.rows, smooth: t.smooth && !mosaic }, oLook = { ...o, thick: t.thick, look: t.look }; // size and fonts are picked from the letters as drawn; thickness and style never change them
+    if (!t.text.trim()) { grid = null; window.__textGrid = null; const cv = $('#pv'); if (cv) cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); $('#sz').textContent = ''; $('#szinfo').textContent = ''; $('#mos').textContent = 'Type some words to see a preview.'; $('#fnote').textContent = ''; $('#sznote').textContent = ''; return; }
+    const mosaic = t.tech === 'overlay' || t.tech === 'inset', o = { ...t, thick: 0, look: 'solid', width: 0, ratio: g.sts / g.rows, smooth: t.smooth && !mosaic, odd: mosaic }, oLook = { ...o, thick: t.thick, look: t.look }; // size and fonts are picked from the letters as drawn; thickness and style never change them
     const tg = target(g);
+    const setM = m => { m = Math.max(1, Math.round(m)); ['padT', 'padB', 'padL', 'padR'].forEach(k => { t[k] = o[k] = oLook[k] = m; const el = $('#' + k); if (el) el.value = m; }); t.pad = o.pad = oLook.pad = m; };
+    if (t.autoM && tg) setM(Math.max(2, Math.min(tg.W, tg.H) * 0.06));
     if (tg && (tg.W < 5 || tg.H < 5)) { $('#sznote').textContent = 'That size is too small for this yarn.'; return; }
     // which words go on which line
     let lines = t.text.split('\n');
     if (tg && t.breaks === 'auto') { const L = await E.layout({ ...o, font: t.font }, tg.W, tg.H, t.fill); if (!alive()) return; if (L) lines = L.lines; }
     o.text = oLook.text = lines.join('\n');
-    $('#brnote').textContent = !tg && t.breaks === 'auto' ? 'Best fit needs a size: pick Standard size, Stitch count or Measurement in step 2. Using your line breaks for now.' : tg && t.breaks === 'auto' ? `Lines: ${lines.join(' / ')}` : '';
+    $('#brnote').textContent = tg && t.breaks === 'auto' ? `Lines: ${lines.join(' / ')}` : '';
     $('#fnote').textContent = 'Checking which fonts fit…';
-    // every font gets its own letter height: as big as the size allows, or the smallest it reads clearly at
+    // one font: its letter height (as big as the size allows, or the smallest it reads clearly at) and whether it reads clearly there
     const fit = { ok: [], no: [], h: {} };
-    for (const [f] of FONTS) {
-      if (!alive()) return;
+    const check = async f => {
       let h = t.height;
-      if (tg) { h = await E.fitHeight({ ...o, font: f }, tg.W, tg.H); if (!h) { fit.no.push({ f, why: 'too big for this size' }); continue; } }
-      else if (t.auto) { if (f !== t.font) { const r = await E.fontFit({ ...o, font: f, height: 60 }, t.tech); if (r.hard) fit.no.push({ f, ...r }); else fit.ok.push(f); continue; } h = await E.fontLeast({ ...o, font: f }, t.tech, alive); if (h === null) return; if (!h) { fit.no.push({ f, why: 'is not available', hard: true }); continue; } }
+      if (tg) { // biggest that fits; if that height doesn't read clearly, try a few rows smaller
+        const top = await E.fitHeight({ ...o, font: f }, tg.W, tg.H); if (!top) return { f, ok: false, why: 'too big for this size' };
+        for (h = top; h >= Math.max(f.startsWith('block') ? 7 : 5, Math.floor(top * 0.8)); h--) { const r = await E.fontFit({ ...o, font: f, height: h, width: tg.W }, t.tech); if (r.ok || r.hard) return { f, h, ...r }; if (!alive()) return null; }
+        return { f, h: top, ok: false, why: 'too small' };
+      }
+      else if (t.auto) { h = await E.fontLeast({ ...o, font: f }, t.tech, alive); if (h === null) return null; if (!h) return { f, ok: false, why: 'is not available', hard: true }; }
       const r = await E.fontFit({ ...o, font: f, height: h, width: tg ? tg.W : 0 }, t.tech);
-      fit.h[f] = h; (r.ok ? fit.ok : fit.no).push(r.ok ? f : { f, ...r });
+      return { f, h, ...r };
+    };
+    const add = c => { if (!c) return; if (c.h) fit.h[c.f] = c.h; if (c.ok) fit.ok.push(c.f); else fit.no.push(c); };
+    // the preview comes first: try the chosen font, then the others in order until one works
+    let used = null; const tried = new Set();
+    for (const f of [t.font, ...FONTS.map(x => x[0]).filter(x => x !== t.font)]) { if (!alive()) return; const c = await check(f); if (!alive()) return; tried.add(f); add(c); if (c && c.ok) { used = f; break; } }
+    let tooSmall = null;
+    if (!used && !tg) { used = t.font; fit.h[used] = t.height; } // size comes from the words: keep the chosen font and height, the note below says it may not read clearly
+    if (!used) { // nothing fits: show the words at the smallest size block letters read clearly, and say how big the piece needs to be
+      used = 'block'; const least = await E.fontLeast({ ...o, font: 'block', height: 7 }, t.tech, alive); if (!alive()) return; fit.h.block = least || 7; tooSmall = true;
     }
-    if (!alive()) return;
-    let used = fit.ok.includes(t.font) ? t.font : fit.ok[0] || 'block';
-    if (!tg && t.auto && !fit.h[used]) { const h = await E.fontLeast({ ...o, font: used }, t.tech, alive); if (!alive()) return; fit.h[used] = h || 7; }
-    $('#fo').innerHTML = FONTS.filter(([f]) => fit.ok.includes(f) || (!fit.ok.length && f === 'block')).map(([v, n]) => `<option value="${esc(v)}" ${v === used ? 'selected' : ''}>${esc(n)}${tg && fit.h[v] ? ` · up to ${fit.h[v]} rows` : ''}</option>`).join(''); last = used;
-    $('#fontopts').hidden = used.startsWith('block'); $('#ls').disabled = !!E.SCRIPT[used]; $('#ls').title = E.SCRIPT[used] ? 'Script letters stay joined, so spacing is off' : ''; $('#sml').hidden = !used.startsWith('block') || mosaic;
+    const fontList = () => { $('#fo').innerHTML = FONTS.filter(([f]) => fit.ok.includes(f) || f === used).map(([v, n]) => `<option value="${esc(v)}" ${v === used ? 'selected' : ''}>${esc(n)}${tg && fit.h[v] && !tooSmall ? ` · up to ${fit.h[v]} rows` : ''}</option>`).join(''); last = used; };
+    fontList();
+    $('#fontopts').hidden = used.startsWith('block'); $('#ls').disabled = t.autoSp || !!E.SCRIPT[used]; $('#ls').title = E.SCRIPT[used] ? 'Script letters stay joined, so spacing is off' : ''; $('#sml').hidden = !used.startsWith('block') || mosaic;
     let hUse = tg || t.auto ? (fit.h[used] || 7) : t.height, scaleOk = true;
-    if (tg && t.scale < 100) { // smaller letters in the same size piece
+    if (tg && t.scale < 100 && !tooSmall) { // smaller letters in the same size piece
       const blk = used.startsWith('block'), lo = blk ? 7 : 5; let h = Math.max(lo, Math.round(hUse * t.scale / 100));
       hUse = Math.min(hUse, h); scaleOk = (await E.fontFit({ ...o, font: used, height: hUse, width: tg.W }, t.tech)).ok; if (!alive()) return;
     }
     let heights = null;
-    if (t.fill && lines.length > 1) { heights = await E.fillHeights({ ...o, font: used }, lines, tg ? tg.W : 0, tg ? tg.H : 0, tg ? (fit.h[used] || hUse) : hUse, tg ? t.scale : 100); if (!alive()) return; }
-    const hText = heights ? `${Math.min(...heights)} to ${Math.max(...heights)} rows tall` : `${hUse} rows tall`;
-    if (tg) $('#scv').textContent = `${hText}${t.scale < 100 ? ` (${t.scale}% of the biggest that fits, ${fit.h[used]} rows)` : ' (the biggest that fits)'}.`;
+    if (t.fill && lines.length > 1 && !tooSmall) { heights = await E.fillHeights({ ...o, font: used }, lines, tg ? tg.W : 0, tg ? tg.H : 0, tg ? (fit.h[used] || hUse) : hUse, tg ? t.scale : 100); if (!alive()) return; }
+    if (heights && scaleOk) { scaleOk = (await E.fontFit({ ...o, font: used, height: Math.min(...heights), width: 0 }, t.tech)).ok; if (!alive()) return; }
+    const hText = heights && Math.min(...heights) !== Math.max(...heights) ? `${Math.min(...heights)} to ${Math.max(...heights)} rows tall` : heights ? `${heights[0]} rows tall` : `${hUse} rows tall`;
+    if (tg) $('#scv').textContent = tooSmall ? '' : `${hText}${t.scale < 100 ? ` (${t.scale}% of the biggest that fits, ${fit.h[used]} rows)` : ' (the biggest that fits)'}.`;
     if (tg || t.auto) $('#lh').value = hUse;
-    let made = await E.textToGrid({ ...oLook, font: used, height: hUse, heights, width: tg ? tg.W : 0 }); if (!alive()) return;
+    if (t.autoM && !tg) setM(Math.max(2, hUse * 0.4));
+    let made = await E.textToGrid({ ...oLook, font: used, height: hUse, heights, width: tg && !tooSmall ? tg.W : 0 }); if (!alive()) return;
+    if (tooSmall) { // never cut letters off: grow the chart to hold them, and say so
+      const needW = made[0].length, needH = E.oddRows(made.length, t.tech) < made.length ? made.length + 1 : made.length;
+      const M = E.margins(t), bare = await E.textToGrid({ ...oLook, font: used, height: hUse, heights: null, width: 0, pad: 0, padT: 0, padB: 0, padL: 0, padR: 0 }); if (!alive()) return;
+      const fitsBare = bare[0].length <= tg.W && bare.length <= tg.H;
+      tooSmall = { needW, needH, inW: (needW / g.sts * 4), inH: (needH / g.rows * 4), fitsBare, M };
+      made = E.placeIn(made, Math.max(needW, tg.W), Math.max(needH, tg.H), mosaic);
+      tg.W = made[0].length; tg.H = made.length;
+    }
     const thickOk = !t.thick || (await E.fontFit({ ...oLook, font: used, height: hUse, width: tg ? tg.W : 0, look: 'solid' }, t.tech)).ok; if (!alive()) return;
-    if (tg) made = E.placeIn(made, tg.W, tg.H);
+    if (tg && !tooSmall) made = E.placeIn(made, tg.W, tg.H, mosaic);
     else if (mosaic && made.length % 2 === 0) made.push('0'.repeat(made[0].length)); // an odd number of rows ends on the background color, not a stripe
-    grid = made;
+    grid = made; window.__textGrid = grid; // read by the self-test
     const p = { id: 'preview', grid, palette: pal(), b: 1, dirty: true, v: Date.now(), stitch: t.stitch, hook: t.hook || undefined, special: t.special && t.tech === 'overlay' };
     const W = grid[0].length, H = grid.length, win = W / g.sts * 4, hin = H / g.rows * 4, rc = E.rowCount(t.tech, W, t.stitch);
     $('#sz').textContent = `${fmt(win)} × ${fmt(hin)} in · ${fmt(win * 2.54)} × ${fmt(hin * 2.54)} cm`;
@@ -952,14 +980,27 @@ function renderText() {
     $('#rc4').textContent = `${lines.join(' / ').slice(0, 44)} · ${fontName(used)} · ${hText}`;
     $('#szinfo').textContent = `${W} ${t.tech === 'interlock' || t.tech === 'filet' ? 'squares' : 'stitches'} × ${H} rows in ${E.WEIGHTS.find(w => w.id === t.weight).name.toLowerCase()} yarn with a ${E.hookName(E.hookOf(t.weight, t))} hook (estimate).`;
     $('#sznote').innerHTML = (tg && tg.label ? `${esc(tg.label)}: ` : '') + `every row is ${rc.perRow} ${rc.unit}${rc.chain ? `, starting from a chain of ${rc.chain}` : ''}, and there are ${H} rows. The chart uses all ${(W * H).toLocaleString()} squares${tg ? ': the words sit inside your margins and the background fills every stitch around them' : ''}.` + (tg && tg.asked && tg.asked !== H && mosaic ? ` Mosaic needs an odd number of rows, so it's ${H} instead of ${tg.asked}.` : '');
-    if (tg && !t.fill && lines.length > 1 && $('#brnote')) { const M = E.margins(t), used2 = made.filter(r => /[^0]/.test(r)).length; if (used2 < 0.6 * (H - M.t - M.b)) $('#brnote').textContent += '. Tip: Fill each line makes the shorter lines bigger to use more of the space.'; }
+    if (tg && !t.fill && lines.length > 1 && $('#brnote')) { const M = E.margins(t), used2 = made.filter(r => /[^0]/.test(r)).length; if (used2 < 0.6 * (H - M.t - M.b)) $('#brnote').textContent += '. Tip: tick poster style below to make the shorter lines bigger.'; }
     drawPv(p, t.tech, t.weight);
     if (mosaic) { const m = E.mosaic(p); $('#mos').innerHTML = (m.changed ? `${m.changed} squares get adjusted for mosaic.` : 'No adjustments needed for mosaic.') + (p.special ? ' ' + specialLine(p) : ''); }
     else $('#mos').textContent = '';
-    await fontNote(fit, used, { ...o, height: hUse }, alive, tg);
-    narrowLater({ ...o, font: used }, heights ? Math.min(...heights) : hUse, g, alive);
-    if (!scaleOk && $('#fnote')) $('#fnote').insertAdjacentHTML('afterbegin', `<b>Letters this small don't read clearly in ${esc(fontName(used))}. Slide Letter size up, or pick another font.</b> `);
-    if (!thickOk && $('#fnote')) $('#fnote').insertAdjacentHTML('afterbegin', `<b>At this size, ${t.thick > 0 ? 'this thickness closes up some letters (like the holes in A, B or O)' : 'thinner strokes break some letters'}. Try ${t.thick > 0 ? 'a thinner setting' : 'As drawn'} or bigger letters.</b> `);
+    if (tooSmall) {
+      $('#fnote').innerHTML = `<b>These words don't fit this size, even in block letters at ${hUse} rows (the smallest that read clearly here). They need about ${fmt(tooSmall.inW)} × ${fmt(tooSmall.inH)} in (${tooSmall.needW} × ${tooSmall.needH}), so the preview is that size. Pick a bigger size, a lighter yarn or smaller hook, ${tooSmall.fitsBare ? 'smaller margins, ' : ''}${t.breaks === 'mine' && lines.length < t.text.split(/\s+/).filter(Boolean).length ? 'Best fit lines, ' : ''}or fewer words.</b>${tooSmall.fitsBare && !t.autoM ? ' <button class="btn sm" type="button" id="shrinkm">Shrink the margins to fit</button>' : ''}`;
+      $('#sznote').innerHTML = `<b>Too small for these words.</b> ` + $('#sznote').innerHTML;
+      const sb = $('#shrinkm'); if (sb) sb.onclick = async () => { // biggest equal margin that still fits
+        for (let m = Math.max(tooSmall.M.t, tooSmall.M.l); m >= 0; m--) { const g2 = await E.textToGrid({ ...oLook, font: used, height: hUse, heights: null, width: 0, pad: m, padT: m, padB: m, padL: m, padR: m }); if (g2[0].length <= target(g).W && g2.length <= target(g).H) { $$('[data-mg]').forEach(x => { x.value = m; }); toast(`Margins set to ${m}`); upd(); return; } }
+      };
+      narrowLater({ ...o, font: used }, hUse, g, alive);
+      return;
+    }
+    $('#fnote').textContent = 'Checking the other fonts…';
+    (async () => { // rest of the font list
+      for (const [f] of FONTS) { if (tried.has(f)) continue; const c = await check(f); if (!alive()) return; add(c); }
+      fontList(); await fontNote(fit, used, { ...o, height: hUse }, alive, tg); if (!alive()) return;
+      if (!scaleOk && $('#fnote')) $('#fnote').insertAdjacentHTML('afterbegin', `<b>${heights ? 'The smallest line' : 'Letters this small'} won't read clearly in ${esc(fontName(used))}. ${heights ? 'Untick poster style, ' : 'Slide Letter size up, '}or pick another font.</b> `);
+      if (!thickOk && $('#fnote')) $('#fnote').insertAdjacentHTML('afterbegin', `<b>At this size, ${t.thick > 0 ? 'this thickness closes up some letters (like the holes in A, B or O)' : 'thinner strokes break some letters'}. Try ${t.thick > 0 ? 'a thinner setting' : 'As drawn'} or bigger letters.</b> `);
+      narrowLater({ ...o, font: used }, heights ? Math.min(...heights) : hUse, g, alive);
+    })();
   };
   wirePv(() => upd());
   const later = () => { clearTimeout(timer); timer = setTimeout(upd, 200); };
@@ -970,7 +1011,6 @@ function renderText() {
   $$('[data-smd]').forEach(b => b.onclick = () => { $('#smd').value = b.dataset.smd; $$('[data-smd]').forEach(x => x.setAttribute('aria-pressed', x === b)); upd(); });
   wireChips(app, () => upd());
   $$('[data-br]').forEach(b => b.onclick = () => { t.breaks = b.dataset.br; $$('[data-br]').forEach(x => x.setAttribute('aria-pressed', x === b)); upd(); });
-  $$('[data-fl]').forEach(b => b.onclick = () => { t.fill = b.dataset.fl === '1'; $$('[data-fl]').forEach(x => x.setAttribute('aria-pressed', x === b)); upd(); });
   $('#lock').onclick = () => { if (!grid) return; $('#smd').value = 'count'; $$('[data-smd]').forEach(x => x.setAttribute('aria-pressed', x.dataset.smd === 'count')); $('#sw').value = grid[0].length; $('#sh').value = grid.length; t.scale = 100; $('#sc').value = 100; upd(); toast(`Size kept at ${grid[0].length} × ${grid.length}. Slide Letter size to scale the letters.`); };
   $$('[data-mg]').forEach(el => el.addEventListener('input', () => { if ($('#msame').checked) $$('[data-mg]').forEach(x => { if (x !== el) x.value = el.value; }); }));
   $('#msame').addEventListener('change', e => { if (e.target.checked) { const v = $('#padT').value; $$('[data-mg]').forEach(x => { x.value = v; }); } });
@@ -1178,8 +1218,8 @@ const HOWTO = [
  ['filet','Filet crochet',`<ul><li><b>What it is:</b> a mesh of open squares (<b>spaces</b>) and filled squares (<b>blocks</b>), made in one yarn or thread. The picture comes from solid against open, not from color, so it shows best held up to light or over a contrasting background.</li><li><b>Every square</b> is a dc post plus 2 stitches across. A <b>block</b> fills those 2 with dc. A <b>space</b> is ch 2 with 2 stitches skipped. Squares share their posts, so a row is 3 stitches per square, plus 1.</li><li><b>Foundation chain:</b> 3 × squares + 1, then add 2 if Row 1 starts with a block (first dc goes in the 4th ch from the hook), or add 4 if it starts with a space (first dc goes in the 8th ch from the hook). The Work tab gives you the exact number.</li><li><b>Starting each row:</b> turn, then ch 3 (counts as the first dc) if the row starts with a block, or ch 5 (counts as dc + ch 2) if it starts with a space.</li><li><b>Block over a space:</b> work the 2 dc into the ch-2 space, then dc in the next dc. <b>Space over a block:</b> ch 2, skip 2 dc, dc in the next dc. The Work tab tells you when a block sits over a space.</li><li><b>Direction:</b> Row 1 is the bottom row. You turn every row, so Row 1 reads right to left, Row 2 left to right, and so on (flipped if you turn on Left-handed).</li><li><b>Thread or yarn:</b> size 10 crochet thread with a 1.75 mm hook is traditional for doilies, curtains and table runners. Worsted yarn makes big squares for blankets and wall hangings. Pick it in the Size tab to see the finished size.</li><li><b>Finishing:</b> wet-block it flat and pin it square. Filet stretches out of shape easily until it's blocked.</li></ul><h3>Making a filet pattern</h3><ul><li><b>New filet design</b> (Library, or Filet in the top bar): pick squares across and rows, choose a starting shape, and tap Make pattern. You land in the Chart tab with drawing on.</li><li><b>Drawing:</b> tap or drag to fill blocks. Pick the space color in the palette to erase. <b>Mirror left and right</b> draws both halves at once, which is how most filet designs are made. <b>Add a border</b> puts a row of blocks all the way around. <b>Swap blocks and spaces</b> turns the design inside out.</li><li><b>Words:</b> use <a href="#/new/text">Text</a> and choose Filet crochet as the technique.</li><li><b>Existing charts:</b> any pattern can switch to Filet at the top. With more than 2 colors, pick which color is open in the Chart tab; every other color becomes a block.</li><li>Leave at least one row of spaces or a border around the design so the edges hold their shape.</li></ul>`],
  ['chart','Reading the chart',`<ul><li>Row numbers count up from the bottom: Row 1 is the bottom row. Tap a row to jump to it in the Work tab.</li><li>In mosaic: <b>X</b> = a dc. <b>Dot</b> = a plain sc in that row's color; the square only looks like the other color because the next row's dc covers it. In inset, a <b>ring</b> = ch and skip.</li><li>Stitch view colors each row with the yarn you're holding, which helps when a chart looks confusing.</li><li>Edit design: pick a color, then tap or drag on the chart to paint. Tap a color's name to rename it; tap its swatch to change it. Undo last stroke takes back your last drag.</li><li>The motif color decides what the mosaic and interlocking versions treat as the design.</li></ul>`],
  ['stitchbank','Stitch bank',`<ul><li>The <a href="#/stitches">Stitch bank</a> holds special stitches you'll see as symbols on overlay mosaic charts. Tap one for a picture of each step.</li><li>Search by name, or pick tags to narrow it down.</li><li>Left-handed switches the pictures and the steps.</li><li>Tap a name to rename it, drag ⋮⋮ to reorder, × to remove (with Undo). Add a stitch puts your own in the bank.</li><li>Read while I work keeps a stitch open in the small window while you crochet.</li></ul>`],
- ['sizing','Sizes and gauge',`<ul><li>Start with yarn, hook and stitch. Pick a yarn weight and the suggested hook is chosen for you; pick a bigger or smaller hook and the gauge estimate changes with it. Tapestry can be sc, hdc or dc. Mosaic, interlocking and filet come with their own stitches. Every size in Crochet Hub is an estimate until you swatch.</li><li>Make a 4-inch swatch in the technique you'll use, count stitches and rows, and type them in. The finished size updates.</li><li>Make it a certain size: pick a standard size (coasters, pillows, wall hangings in frame sizes like 8 × 10 and 16 × 20, baby blankets, throws up to California king), type a measurement, or type an exact stitch count. Mosaic always gets an odd number of rows. Add background keeps the design the same and adds space around it. Scale design to fit makes the design bigger, then fills the rest.</li><li>Margins: the Size tab shows how much background is on the top, bottom, left and right. Type new numbers (or tick Same on all sides) and tap Set margins.</li><li>Resize the chart: center it in an exact number of stitches (for a chain you already have), or scale it 2–4 times. Every change has Undo.</li><li>For mosaic, scaling by 3 keeps every block an odd number of rows, so letters stay crisp.</li></ul>`],
- ['text','Text to pattern',`<ul><li>Each line of text becomes a line of words. Block letters are built in and always available; the other fonts load from Google Fonts.</li><li>Work top to bottom: yarn, hook and stitch first, then size and margins, then the words.</li><li><b>Lines: Best fit for my size</b> tries every way of splitting your words into lines and picks the one with the biggest letters for the size you chose. <b>Keep my line breaks</b> uses the lines exactly as you typed them.</li><li><b>Fill each line</b> makes short lines bigger so every line runs the full width, like a poster. <b>Automatic spacing</b> keeps the gaps between letters and lines in proportion to the letters.</li><li>Size by: <b>Fit to the words</b> makes the piece just big enough for the smallest letters your font reads clearly at. <b>Standard size</b>, <b>Stitch count</b> and <b>Measurement</b> make the letters as big as that size allows, center them, and fill every other stitch with background.</li><li><b>Block letters</b> now come in any height (not just steps of 7), with even strokes: the extra rows go into the open parts of each letter. <b>Letter size</b> (Standard size, Stitch count or Measurement) scales the letters up or down, height and width together, while the piece stays the same size. In Fit to the words, tap Keep this size first.</li><li><b>Letter thickness</b> makes strokes thinner or up to 4 stitches thicker, and <b>Letter style</b> makes letters hollow, outlined in a 3rd color, or adds a drop shadow (3rd-color styles are tapestry only). Both stay inside each letter, so the piece and the spacing stay the same size. If thick letters close up their holes, that font drops off the list.</li><li>Letter height is in rows. Spacing and margins are in stitches and rows. Each side's margin (top, bottom, left, right) can be different; tick Same on all sides to change them together.</li><li>The Font list only shows fonts that stay readable with your words, size and technique. Open Taller letters unlock more fonts to see how many rows each one needs.</li><li>Mockup shows the finished piece in yarn with a ruler, Close-up shows a few inches, and Chart shows the squares.</li><li>Smooth edges with special stitches (overlay only) uses stitches from the <a href="#/stitches">Stitch bank</a> where a letter slants or curves: 2 or 3 dc in one stitch, and diagonals.</li><li>Thicker strokes and Detail only apply to the Google fonts.</li><li>For mosaic, try a few letter heights and margins. The count of adjusted squares updates as you go, and lower is cleaner.</li><li>Total width 0 fits the words. Type a number to set an exact width, like a chain you already have.</li></ul>`],
+ ['sizing','Sizes and gauge',`<ul><li>Start with yarn, hook and stitch. Pick a yarn weight and the suggested hook is chosen for you; pick a bigger or smaller hook and the gauge estimate changes with it. Tapestry can be sc, hdc or dc. Mosaic, interlocking and filet come with their own stitches. Every size in Crochet Hub is an estimate until you swatch.</li><li>Make a 4-inch swatch in the technique you'll use, count stitches and rows, and type them in. The finished size updates.</li><li>Make it a certain size: pick a standard size (coasters, pillows, wall hangings in frame sizes like 8 × 10 and 16 × 20, baby blankets, throws up to California king), type a measurement, or type an exact stitch count. Mosaic always gets an odd number of rows. Add background keeps the design the same and adds space around it. Scale design to fit makes the design bigger, then fills the rest.</li><li>Margins: in Text to pattern, Automatic margins (on to start) keeps the border in proportion: about 6% of a set size, or 40% of the letter height when the words decide the size. Untick it to type your own. The Size tab shows how much background is on the top, bottom, left and right. Type new numbers (or tick Same on all sides) and tap Set margins.</li><li>Resize the chart: center it in an exact number of stitches (for a chain you already have), or scale it 2–4 times. Every change has Undo.</li><li>For mosaic, scaling by 3 keeps every block an odd number of rows, so letters stay crisp.</li></ul>`],
+ ['text','Text to pattern',`<ul><li>Each line of text becomes a line of words. Block letters are built in and always available; the other fonts load from Google Fonts.</li><li>Work top to bottom: yarn, hook and stitch first, then size and margins, then the words.</li><li><b>Lines: Best fit for my size</b> tries every way of splitting your words into lines and picks the one with the biggest letters for the size you chose. <b>As I typed them</b> uses your lines exactly. (When the size comes from the words, your lines are always used as typed.)</li><li><b>Poster style</b> makes shorter lines bigger so every line runs the full width. <b>Automatic spacing</b> (under Spacing and alignment) keeps the gaps between letters and lines in proportion to the letters.</li><li>Size by: <b>Fit to the words</b> makes the piece just big enough for the smallest letters your font reads clearly at. <b>Standard size</b>, <b>Stitch count</b> and <b>Measurement</b> make the letters as big as that size allows, center them, and fill every other stitch with background.</li><li><b>Block letters</b> now come in any height (not just steps of 7), with even strokes: the extra rows go into the open parts of each letter. <b>Letter size</b> (Standard size, Stitch count or Measurement) scales the letters up or down, height and width together, while the piece stays the same size. In Fit to the words, tap Keep this size first.</li><li><b>Letter thickness</b> makes strokes thinner or up to 4 stitches thicker, and <b>Letter style</b> makes letters hollow, outlined in a 3rd color, or adds a drop shadow (3rd-color styles are tapestry only). Both stay inside each letter, so the piece and the spacing stay the same size. If thick letters close up their holes, that font drops off the list.</li><li>Letter height is in rows. Spacing and margins are in stitches and rows. Each side's margin (top, bottom, left, right) can be different; tick Same on all sides to change them together.</li><li>The Font list only shows fonts that stay readable with your words, size and technique. Open Taller letters unlock more fonts to see how many rows each one needs.</li><li>Mockup shows the finished piece in yarn with a ruler, Close-up shows a few inches, and Chart shows the squares.</li><li>Smooth edges with special stitches (overlay only) uses stitches from the <a href="#/stitches">Stitch bank</a> where a letter slants or curves: 2 or 3 dc in one stitch, and diagonals.</li><li>Thicker strokes and Detail only apply to the Google fonts.</li><li>For mosaic, try a few letter heights and margins. The count of adjusted squares updates as you go, and lower is cleaner.</li><li>Total width 0 fits the words. Type a number to set an exact width, like a chain you already have.</li></ul>`],
  ['image','Chart images',`<ul><li>Use a screenshot of a pixel or bead chart where every square is the same size. Crop out labels and toolbars first for the best result.</li><li>It guesses squares across and down from the grid lines. If the preview looks stretched or doubled, fix those two numbers.</li><li>Colors: pick how many colors the chart really has. Rename and fix colors or squares in the Chart tab after.</li></ul>`],
  ['print','Printing and PDFs',`<ul><li>Print tracker (in Notes and print) prints the chart and every row with a checkbox for each step, in the technique you have picked.</li><li>On iPhone: tap Share, then Print, then pinch out on the preview to save it as a PDF.</li></ul>`],
  ['sync','Google Sheet sync and backups',`<ul><li>Without sync, everything saves in this browser only. With sync, your patterns, links and progress save to a Google Sheet you own, so your phone and computer match.</li><li>Set it up once in <a href="#/settings">Settings</a>; the walkthrough there shows each screen. Then paste the same link on each device.</li><li>The dot in the top bar shows sync: green is saved, yellow is saving, red means it couldn't reach your sheet.</li><li>Download backup saves everything as a file; Restore brings it back.</li></ul>`]
