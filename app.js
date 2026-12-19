@@ -519,26 +519,30 @@ function tabSize(p, box) {
   const unit = tech === 'interlock' || tech === 'filet' ? 'squares' : 'stitches';
   const win = W / g.sts * 4, hin = H / g.rows * 4;
   const fmt = v => v.toFixed(v < 10 ? 1 : 0);
-  const bg = E.mainColor(p);
+  const bg = E.mainColor(p), rc = E.rowCount(tech, W, p.stitch);
   box.innerHTML = `
   <div class="sizebox">
     <div class="card"><div class="small mut">Finished size (estimate)</div><div class="big">${fmt(win)} × ${fmt(hin)} in</div><div class="small mut">${fmt(win * 2.54)} × ${fmt(hin * 2.54)} cm</div></div>
     <div class="card"><div class="small mut">Chart</div><div class="big">${W} × ${H}</div><div class="small mut">${unit} wide × ${tech === 'interlock' ? 'chart rows' : 'rows'}</div></div>
   </div>
-  <h2>Yarn and gauge</h2>
+  <h2>Yarn, hook and stitch</h2>
   <div class="grid2">
     <label class="field">Yarn weight<select id="wt">${E.WEIGHTS.map(w => `<option value="${w.id}" ${w.id === wt ? 'selected' : ''}>${w.name}</option>`).join('')}</select></label>
+    <label class="field">Hook${hookPick('hk', wt, p.size.hook)}</label>
     ${tech === 'tapestry' ? `<label class="field">Stitch${stitchPick('tst', p.stitch)}</label>` : ''}
-    <div class="field">Suggested hook<div style="min-height:44px;display:flex;align-items:center;color:var(--ink);font-size:16px">${wObj.hook}</div></div>
     <label class="field">${unit[0].toUpperCase() + unit.slice(1)} per 4 in<input id="gs" type="number" step="0.5" min="1" value="${g.sts}" inputmode="decimal"></label>
     <label class="field">Rows per 4 in<input id="gr" type="number" step="0.5" min="1" value="${g.rows}" inputmode="decimal"></label>
   </div>
+  ${tech === 'tapestry' ? '' : `<p class="small mut">Stitches: ${E.techStitch(tech)}. That comes with the technique.</p>`}
   <p class="small"><button class="btn sm" type="button" id="greset">Use estimate</button> <a href="#/howto/sizing">About sizes and gauge</a></p>
+  <p class="small mut">Every row is ${rc.perRow} ${rc.unit}${rc.chain ? `, starting from a chain of ${rc.chain}` : ''}. ${H} rows, ${(W * H).toLocaleString()} squares in all.</p>
 
   <h2>Make it a certain size</h2>
   <div class="grid2">
-    <label class="field">Target width (in)<input id="tw" type="number" min="1" step="1" inputmode="decimal" value="${Math.round(win)}"></label>
-    <label class="field">Target height (in)<input id="th" type="number" min="1" step="1" inputmode="decimal" value="${Math.round(hin)}"></label>
+    <label class="field">Size by<select id="tm"><option value="preset">Standard size</option><option value="measure" selected>Measurement</option><option value="count">Stitch count</option></select></label>
+    <label class="field" id="tpl">Finished size${sizePick('tp', 'throw')}</label>
+    <label class="field" id="twl"><span id="twu">Target width (in)</span><input id="tw" type="number" min="1" step="0.5" inputmode="decimal" value="${Math.round(win)}"></label>
+    <label class="field" id="thl"><span id="thu">Target height (in)</span><input id="th" type="number" min="1" step="0.5" inputmode="decimal" value="${Math.round(hin)}"></label>
   </div>
   <p id="tinfo" class="note"></p>
   <div class="row"><button class="btn" type="button" id="fitpad">Add background to reach this size</button><button class="btn" type="button" id="fitscale">Scale design to fit</button></div>
@@ -552,21 +556,33 @@ function tabSize(p, box) {
   </div>
   <div class="row" style="margin-top:10px"><button class="btn" type="button" id="apply">Apply</button><button class="btn" type="button" id="trim">Trim empty margins</button></div>
   <p class="small mut">New space uses ${esc(p.palette[bg].name)}.</p>`;
-  const tinfo = () => {
-    const tw = +$('#tw').value, th = +$('#th').value; if (!tw || !th) return;
-    const nw = Math.round(tw / 4 * g.sts), nh = Math.round(th / 4 * g.rows);
-    const sx = Math.max(1, Math.floor(nw / W)), sy = Math.max(1, Math.floor(nh / H)), s = Math.min(sx, sy);
-    $('#tinfo').textContent = `${tw} × ${th} in needs about ${nw} ${unit} × ${nh} rows. ` + (nw >= W && nh >= H ? `Adding background adds ${nw - W} ${unit} and ${nh - H} rows. Scaling by ${s} gives ${W * s} × ${H * s}${s > 1 ? ', then background fills the rest' : ''}.` : `That's smaller than the chart (${W} × ${H}). Use a lighter yarn or trim the margins.`);
+  // target in stitches x rows, whichever way it was asked for
+  const want = () => {
+    const m = $('#tm').value;
+    if (m === 'count') return { nw: Math.round(+$('#tw').value), nh: E.oddRows(Math.round(+$('#th').value), tech), asked: Math.round(+$('#th').value) };
+    if (m === 'preset') { const z = E.SIZES.find(x => x[0] === $('#tp').value) || E.SIZES[0]; const r = E.toStitches(z[2], z[3], g, tech); return { nw: r.W, nh: r.H, asked: Math.round(z[3] / 4 * g.rows), label: `${z[1]}: ${z[2]} × ${z[3]} in` }; }
+    const r = E.toStitches(+$('#tw').value, +$('#th').value, g, tech); return { nw: r.W, nh: r.H, asked: Math.round(+$('#th').value / 4 * g.rows), label: `${$('#tw').value} × ${$('#th').value} in` };
   };
-  tinfo(); $('#tw').oninput = tinfo; $('#th').oninput = tinfo;
-  $('#wt').onchange = e => { p.size.weight = e.target.value; if (p.size.gauge) delete p.size.gauge[tech]; save(keyFor(p)); tabSize(p, box); };
+  const tmode = () => {
+    const m = $('#tm').value; $('#tpl').hidden = m !== 'preset'; $('#twl').hidden = $('#thl').hidden = m === 'preset';
+    $('#twu').textContent = m === 'count' ? `${unit[0].toUpperCase() + unit.slice(1)} across` : 'Target width (in)'; $('#thu').textContent = m === 'count' ? 'Rows' : 'Target height (in)';
+  };
+  $('#tm').onchange = () => { const m = $('#tm').value; if (m === 'count') { $('#tw').value = W; $('#th').value = H; } else if (m === 'measure') { $('#tw').value = Math.round(win); $('#th').value = Math.round(hin); } tmode(); tinfo(); };
+  const tinfo = () => {
+    const { nw, nh, asked, label } = want(); if (!nw || !nh) return;
+    const s = Math.max(1, Math.min(Math.floor(nw / W), Math.floor(nh / H)));
+    $('#tinfo').textContent = `${label ? label + ' needs' : 'That is'} ${nw} ${unit} × ${nh} rows (about ${fmt(nw / g.sts * 4)} × ${fmt(nh / g.rows * 4)} in). ` + (nw >= W && nh >= H ? `Adding background adds ${nw - W} ${unit} and ${nh - H} rows so every stitch is in the chart. Scaling by ${s} gives ${W * s} × ${H * s}${s > 1 || nw > W * s || nh > H * s ? ', then background fills the rest' : ''}.` : `That's smaller than the chart (${W} × ${H}). Use a lighter yarn or smaller hook, or trim the margins.`) + ((tech === 'overlay' || tech === 'inset') && asked && asked !== nh ? ` Mosaic needs an odd number of rows, so it's ${nh}.` : '');
+  };
+  tmode(); tinfo(); $('#tw').oninput = tinfo; $('#th').oninput = tinfo; $('#tp').onchange = tinfo;
+  $('#hk').onchange = e => { const w = E.WEIGHTS.find(x => x.id === wt); if (+e.target.value === w.mm) delete p.size.hook; else p.size.hook = +e.target.value; if (p.size.gauge) delete p.size.gauge[tech]; save(keyFor(p)); tabSize(p, box); };
+  $('#wt').onchange = e => { p.size.weight = e.target.value; delete p.size.hook; if (p.size.gauge) delete p.size.gauge[tech]; save(keyFor(p)); tabSize(p, box); };
   const ts = $('#tst'); if (ts) ts.onchange = () => { p.stitch = ts.value; if (p.size.gauge) delete p.size.gauge.tapestry; touch(p); save(keyFor(p)); tabSize(p, box); };
   const setG = () => { p.size.gauge = p.size.gauge || {}; p.size.gauge[tech] = { sts: +$('#gs').value || est.sts, rows: +$('#gr').value || est.rows }; save(keyFor(p)); tabSize(p, box); };
   $('#gs').onchange = setG; $('#gr').onchange = setG;
   $('#greset').onclick = () => { if (p.size.gauge) delete p.size.gauge[tech]; save(keyFor(p)); tabSize(p, box); };
   const padTo = (grid, nw, nh) => { const w = grid[0].length, h = grid.length; const l = Math.floor((nw - w) / 2), t = Math.floor((nh - h) / 2); return E.pad(grid, Math.max(0, t), Math.max(0, nw - w - l), Math.max(0, nh - h - t), Math.max(0, l), bg); };
-  $('#fitpad').onclick = () => { const nw = Math.round(+$('#tw').value / 4 * g.sts), nh = Math.round(+$('#th').value / 4 * g.rows); if (nw < W || nh < H) { toast('The target is smaller than the chart.'); return; } editGrid(p, padTo(p.grid, nw, nh), `Now ${nw} × ${nh}`); };
-  $('#fitscale').onclick = () => { const nw = Math.round(+$('#tw').value / 4 * g.sts), nh = Math.round(+$('#th').value / 4 * g.rows); const s = Math.max(1, Math.min(Math.floor(nw / W), Math.floor(nh / H))); const sc = E.scale(p.grid, s, s); editGrid(p, padTo(sc, Math.max(nw, sc[0].length), Math.max(nh, sc.length)), `Scaled by ${s} and filled to ${Math.max(nw, sc[0].length)} × ${Math.max(nh, sc.length)}`); };
+  $('#fitpad').onclick = () => { const { nw, nh } = want(); if (nw < W || nh < H) { toast('The target is smaller than the chart.'); return; } editGrid(p, padTo(p.grid, nw, nh), `Now ${nw} × ${nh}`); };
+  $('#fitscale').onclick = () => { const { nw, nh } = want(); const s = Math.max(1, Math.min(Math.floor(nw / W), Math.floor(nh / H))); const sc = E.scale(p.grid, s, s); const fw = Math.max(nw, sc[0].length), fh = E.oddRows(Math.max(nh, sc.length), tech) < sc.length ? sc.length : E.oddRows(Math.max(nh, sc.length), tech); editGrid(p, padTo(sc, fw, fh), `Scaled by ${s} and filled to ${fw} × ${fh}`); };
   $('#apply').onclick = () => {
     let gr = p.grid; const sx = +$('#sx').value, sy = +$('#sy').value;
     if (sx > 1 || sy > 1) gr = E.scale(gr, sx, sy);
@@ -684,23 +700,49 @@ function setSpecial(p, on) {
 const FONTS = [['block', 'Block letters (built in)'], ['block-bold', 'Bold block letters (built in)'], ['Bebas Neue', 'Bebas Neue (tall)'], ['Anton', 'Anton (heavy)'], ['Archivo Black', 'Archivo Black (wide)'], ['Fredoka', 'Fredoka (rounded)'], ['Pacifico', 'Pacifico (script)'], ['Lobster', 'Lobster (script)'], ['Dancing Script', 'Dancing Script (script)'], ['Satisfy', 'Satisfy (script)'], ['Great Vibes', 'Great Vibes (fancy script)'], ['Silkscreen', 'Silkscreen (pixel capitals)'], ['Pixelify Sans', 'Pixelify Sans (pixel)']];
 const fontName = f => (FONTS.find(x => x[0] === f) || [f, f])[1].replace(/ \(.*/, '');
 let textState = null;
+// shared pickers: yarn, hook (suggested one marked), stitch per technique
+const hookPick = (id, weightId, hook) => { const w = E.WEIGHTS.find(x => x.id === weightId) || E.WEIGHTS[3], cur = hook ? +hook : w.mm; return `<select id="${id}">${E.HOOKS.map(([mm]) => `<option value="${mm}" ${mm === cur ? 'selected' : ''}>${E.hookName(mm)}${mm === w.mm ? ' · suggested' : ''}</option>`).join('')}</select>`; };
+const sizePick = (id, v) => `<select id="${id}">${E.SIZES.map(([k, n, w, h]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${n} · ${w} × ${h} in</option>`).join('')}</select>`;
+const SIZE_MODES = [['fit', 'Fit to the words (the font decides)'], ['preset', 'Standard size'], ['count', 'Stitch count'], ['measure', 'Measurement']];
 function renderText() {
   document.title = 'Text to pattern · Crochet Hub';
-  const t = textState = textState || { text: 'Hello\nfriend', font: 'block', height: 21, spacing: 3, lineGap: 9, align: 'center', pad: 9, width: 0, bold: false, threshold: 45, bg: '#f2ece4', fg: '#7b3f6e', bgName: 'Background', fgName: 'Letters', tech: 'overlay', weight: S.settings.weight, name: '', stitch: 'sc', special: true, smooth: true };
+  const t = textState = textState || { text: 'Hello\nfriend', font: 'block', height: 21, spacing: 3, lineGap: 9, align: 'center', pad: 9, width: 0, bold: false, threshold: 45, bg: '#f2ece4', fg: '#7b3f6e', bgName: 'Background', fgName: 'Letters', tech: 'overlay', weight: S.settings.weight, hook: 0, gs: '', gr: '', name: '', stitch: 'sc', special: true, smooth: true, mode: 'fit', auto: true, preset: 'throw', sw: 200, sh: 241, mw: 50, mh: 60, unit: 'in' };
   app.innerHTML = `
   <h1>Text to pattern</h1>
   <p class="small"><a href="#/howto/text">Tips for text patterns</a></p>
   <div class="designer">
     <div class="card" style="display:grid;gap:12px">
+      <h2 style="margin:0">1. Yarn, hook and stitch</h2>
+      <div class="grid2">
+        <label class="field">Technique<select id="tc">${TECH_KEYS.map(k => `<option value="${k}" ${k === t.tech ? 'selected' : ''}>${E.TECHS[k].name}</option>`).join('')}</select></label>
+        <label class="field">Yarn weight<select id="yw">${E.WEIGHTS.map(w => `<option value="${w.id}" ${w.id === t.weight ? 'selected' : ''}>${w.name}</option>`).join('')}</select></label>
+        <label class="field">Hook<span id="hkbox">${hookPick('hk', t.weight, t.hook)}</span></label>
+        <label class="field" id="stl">Stitch${stitchPick('sti', t.stitch)}</label>
+      </div>
+      <p class="small mut" id="stnote"></p>
+      <details class="how"><summary>I made a swatch (optional)</summary><div class="grid2" style="margin-top:8px">
+        <label class="field"><span id="gsl">Stitches</span> per 4 in<input id="gs" type="number" step="0.5" min="1" inputmode="decimal" value="${t.gs}" placeholder="estimate"></label>
+        <label class="field">Rows per 4 in<input id="gr" type="number" step="0.5" min="1" inputmode="decimal" value="${t.gr}" placeholder="estimate"></label>
+      </div></details>
+      <p class="small mut" id="gnote"></p>
+
+      <h2 style="margin:8px 0 0">2. Size</h2>
+      <label class="field">Size by<select id="smd">${SIZE_MODES.map(([k, n]) => `<option value="${k}" ${k === t.mode ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      <div id="m-fit"><label class="tg"><input type="checkbox" id="aut" ${t.auto ? 'checked' : ''}> Smallest letters this font needs to read clearly</label></div>
+      <div id="m-preset"><label class="field">Finished size${sizePick('pre', t.preset)}</label></div>
+      <div id="m-count" class="grid2"><label class="field"><span id="swl">Stitches</span> across<input id="sw" type="number" min="5" max="800" inputmode="numeric" value="${t.sw}"></label><label class="field">Rows<input id="sh" type="number" min="5" max="1000" inputmode="numeric" value="${t.sh}"></label></div>
+      <div id="m-measure" class="grid2"><label class="field">Width<input id="mw" type="number" min="1" step="0.5" inputmode="decimal" value="${t.mw}"></label><label class="field">Height<input id="mh" type="number" min="1" step="0.5" inputmode="decimal" value="${t.mh}"></label><label class="field">Units<select id="un"><option value="in" ${t.unit === 'in' ? 'selected' : ''}>inches</option><option value="cm" ${t.unit === 'cm' ? 'selected' : ''}>cm</option></select></label></div>
+      <p class="note" id="sznote" style="margin:0"></p>
+
+      <h2 style="margin:8px 0 0">3. Words</h2>
       <label class="field">Text (each line becomes a row of words)<textarea id="tx">${esc(t.text)}</textarea></label>
       <label class="field">Font<select id="fo">${FONTS.map(([v, n]) => `<option value="${esc(v)}" ${v === t.font ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
       <div class="small mut" id="fnote" aria-live="polite"></div>
       <div class="grid2">
-        <label class="field">Letter height (rows)<input id="lh" type="number" min="5" max="120" step="1" value="${t.height}" inputmode="numeric"></label>
+        <label class="field" id="lhl">Letter height (rows)<input id="lh" type="number" min="5" max="120" step="1" value="${t.height}" inputmode="numeric"></label>
         <label class="field">Space between letters<input id="ls" type="number" min="0" max="40" value="${t.spacing}" inputmode="numeric"></label>
         <label class="field">Space between lines<input id="lg" type="number" min="0" max="80" value="${t.lineGap}" inputmode="numeric"></label>
-        <label class="field">Margin<input id="pd" type="number" min="0" max="80" value="${t.pad}" inputmode="numeric"></label>
-        <label class="field">Total width (0 = fit)<input id="wd" type="number" min="0" max="600" value="${t.width}" inputmode="numeric"></label>
+        <label class="field"><span id="pdl">Margin</span><input id="pd" type="number" min="0" max="80" value="${t.pad}" inputmode="numeric"></label>
         <label class="field">Line alignment<select id="al">${['left', 'center', 'right'].map(a => `<option ${a === t.align ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
       </div>
       <div id="fontopts" class="grid2" ${t.font.startsWith('block') ? 'hidden' : ''}>
@@ -711,11 +753,6 @@ function renderText() {
         <label class="swatch"><input type="color" id="bgc" value="${t.bg}" aria-label="Background color"><span class="nm" id="bgn">${esc(t.bgName)}</span></label>
         <label class="swatch"><input type="color" id="fgc" value="${t.fg}" aria-label="Letter color"><span class="nm" id="fgn">${esc(t.fgName)}</span></label>
       </div>
-      <div class="grid2">
-        <label class="field">Technique<select id="tc">${TECH_KEYS.map(k => `<option value="${k}" ${k === t.tech ? 'selected' : ''}>${E.TECHS[k].name}</option>`).join('')}</select></label>
-        <label class="field">Yarn weight<select id="yw">${E.WEIGHTS.map(w => `<option value="${w.id}" ${w.id === t.weight ? 'selected' : ''}>${w.name}</option>`).join('')}</select></label>
-      </div>
-      <label class="field" id="stl">Stitch${stitchPick('sti', t.stitch)}</label>
       <label class="tg" id="spl"><input type="checkbox" id="spc" ${t.special ? 'checked' : ''}> Smooth edges with special stitches</label>
       <label class="tg" id="sml"><input type="checkbox" id="smo" ${t.smooth ? 'checked' : ''}> Round the corners of block letters</label>
       <label class="field">Pattern name<input id="nm" value="${esc(t.name)}" placeholder="Name it (or leave blank to use the words)"></label>
@@ -728,60 +765,100 @@ function renderText() {
       <p class="small mut" id="mos"></p>
     </div>
   </div>`;
-  let grid = null, timer, run = 0, last = null;
+  let grid = null, timer, run = 0, last = null, gUsed = null;
   const pal = () => [{ hex: t.bg, name: t.bgName }, { hex: t.fg, name: t.fgName }];
-  // keep only the fonts that read clearly with these words, this size and this technique
-  const fitFonts = async o => {
-    const ok = [], no = [];
-    for (const [f] of FONTS) { const r = await E.fontFit({ ...o, font: f }, t.tech); (r.ok ? ok : no).push({ f, ...r }); }
-    return { ok: ok.map(x => x.f), no };
+  const fmt = v => v.toFixed(v < 10 ? 1 : 0);
+  const gaugeNow = () => { const est = E.gauge(t.weight, t.tech, t); return { est, g: { sts: +t.gs || est.sts, rows: +t.gr || est.rows } }; };
+  // target stitches x rows for the chosen size, or null when the words decide
+  const target = g => {
+    if (t.mode === 'count') return { W: Math.max(5, Math.round(t.sw)), H: E.oddRows(Math.max(5, Math.round(t.sh)), t.tech), asked: Math.round(t.sh) };
+    if (t.mode === 'preset') { const z = E.SIZES.find(x => x[0] === t.preset) || E.SIZES[9]; const r = E.toStitches(z[2], z[3], g, t.tech); return { ...r, asked: Math.round(z[3] / 4 * g.rows), label: `${z[1]} (${z[2]} × ${z[3]} in)` }; }
+    if (t.mode === 'measure') { const k = t.unit === 'cm' ? 1 / 2.54 : 1; const r = E.toStitches(t.mw * k, t.mh * k, g, t.tech); return { ...r, asked: Math.round(t.mh * k / 4 * g.rows) }; }
+    return null;
   };
-  const fontNote = async (fit, used, o, alive) => {
-    const el = $('#fnote'), soft = fit.no.filter(x => !x.hard), hard = fit.no.filter(x => x.hard), wide = hard.filter(x => x.why === 'too wide');
+  const fontNote = async (fit, used, o, alive, tg) => {
+    const el = $('#fnote'), soft = fit.no.filter(x => !x.hard), hard = fit.no.filter(x => x.hard);
+    if (tg) { el.innerHTML = !fit.ok.length ? `No font reads clearly at this size. Make it bigger, use a lighter yarn, or shorten the words.` : `${fit.ok.length} of ${FONTS.length} fonts read clearly at this size. Letters are as big as the size allows: ${fit.h[used]} rows tall.${soft.length ? ` Won't read clearly at this size: ${soft.map(x => esc(fontName(x.f))).join(', ')}.` : ''}`; return; }
+    if (t.auto) { el.innerHTML = `${esc(fontName(used))} needs ${fit.h[used]} rows to read clearly, so that's the letter height. Pick another font to see its size.${hard.length ? ` Not available: ${hard.map(x => esc(fontName(x.f))).join(', ')}.` : ''}`; return; }
     const head = !fit.ok.length ? `No font reads clearly with these words at ${t.height} rows. Try taller letters.` : `${fit.ok.length} of ${FONTS.length} fonts read clearly with these words at ${t.height} rows${used !== t.font ? `. ${esc(fontName(t.font))} isn't one of them, so this shows ${esc(fontName(used))}` : ''}.${E.SCRIPT[used] ? ' Script letters stay joined, so letter spacing is off.' : ''}`;
-    const rest = hard.filter(x => x.why !== 'too wide'), extra = (wide.length ? ` Too wide for your total width: ${wide.map(x => esc(fontName(x.f))).join(', ')}.` : '') + (rest.length ? ` ${rest.map(x => `${esc(fontName(x.f))} ${x.why}`).join(', ')}.` : '');
-    el.innerHTML = head + extra;
+    el.innerHTML = head;
     if (!soft.length) return;
     const mins = []; for (const x of soft) { const m = await E.fontMin({ ...o, font: x.f }, t.tech, alive); if (!alive()) return; if (m) mins.push([x.f, m]); }
     if (!alive() || !$('#fnote')) return; mins.sort((a, b) => a[1] - b[1]);
     const open = el.querySelector('details') && el.querySelector('details').open;
-    el.innerHTML = head + extra + (mins.length ? `<details class="how" ${open ? 'open' : ''}><summary>Taller letters unlock more fonts</summary><div class="row">${mins.map(([f, m]) => `<button class="btn sm" type="button" data-ff="${esc(f)}" data-fh="${m}">${esc(fontName(f))}: ${m} rows</button>`).join('')}</div></details>` : '');
+    el.innerHTML = head + (mins.length ? `<details class="how" ${open ? 'open' : ''}><summary>Taller letters unlock more fonts</summary><div class="row">${mins.map(([f, m]) => `<button class="btn sm" type="button" data-ff="${esc(f)}" data-fh="${m}">${esc(fontName(f))}: ${m} rows</button>`).join('')}</div></details>` : '');
     $$('[data-ff]', el).forEach(b => b.onclick = () => { t.font = b.dataset.ff; $('#lh').value = b.dataset.fh; upd(true); });
   };
-  const upd = async keep => {
-    const me = ++run, alive = () => me === run && !!$('#tx');
-    t.text = $('#tx').value; if (keep !== true && last && $('#fo').value !== last) t.font = $('#fo').value; t.height = +$('#lh').value || 7; t.spacing = +$('#ls').value || 0; t.lineGap = +$('#lg').value || 0; t.pad = +$('#pd').value || 0; t.width = +$('#wd').value || 0; t.align = $('#al').value;
-    t.bold = $('#bo').checked; t.threshold = +$('#thr').value; t.bg = $('#bgc').value; t.fg = $('#fgc').value; t.tech = $('#tc').value; t.weight = $('#yw').value; t.name = $('#nm').value;
-    t.stitch = $('#sti').value; t.special = $('#spc').checked; t.smooth = $('#smo').checked;
+  const show = () => {
+    const unit = t.tech === 'interlock' || t.tech === 'filet' ? 'Squares' : 'Stitches';
     $('#stl').hidden = t.tech !== 'tapestry'; $('#spl').hidden = t.tech !== 'overlay';
-    if (!t.text.trim()) { grid = null; $('#mos').textContent = 'Type some words to see a preview.'; $('#fnote').textContent = ''; return; }
-    const g = E.gauge(t.weight, t.tech, t), mosaic = t.tech === 'overlay' || t.tech === 'inset', o = { ...t, ratio: g.sts / g.rows, smooth: t.smooth && !mosaic };
-    const fit = await fitFonts(o); if (!alive()) return;
-    const used = fit.ok.includes(t.font) ? t.font : fit.ok[0] || 'block';
+    $('#stnote').textContent = t.tech === 'tapestry' ? 'Sc is the most square; hdc and dc are taller, so letters get stretched across to keep their shape.' : `Stitches: ${E.techStitch(t.tech)}. That comes with the technique.`;
+    $('#gsl').textContent = unit; $('#swl').textContent = unit;
+    SIZE_MODES.forEach(([k]) => { $('#m-' + k).hidden = k !== t.mode; });
+    $('#lhl').hidden = t.mode !== 'fit' || t.auto; $('#pdl').textContent = t.mode === 'fit' ? 'Margin' : 'Smallest margin';
+  };
+  const upd = async keep => {
+    if (!$('#tx') || !$('#smd')) return;
+    const me = ++run, alive = () => me === run && !!$('#tx');
+    t.text = $('#tx').value; if (keep !== true && last && $('#fo').value !== last) t.font = $('#fo').value; t.height = +$('#lh').value || 7; t.spacing = +$('#ls').value || 0; t.lineGap = +$('#lg').value || 0; t.pad = +$('#pd').value || 0; t.align = $('#al').value;
+    t.bold = $('#bo').checked; t.threshold = +$('#thr').value; t.bg = $('#bgc').value; t.fg = $('#fgc').value; t.tech = $('#tc').value; t.name = $('#nm').value;
+    if ($('#yw').value !== t.weight) { t.weight = $('#yw').value; t.hook = 0; t.gs = t.gr = ''; $('#hkbox').innerHTML = hookPick('hk', t.weight, 0); $('#hk').onchange = later; $('#gs').value = $('#gr').value = ''; }
+    else { const w = E.WEIGHTS.find(x => x.id === t.weight); t.hook = +$('#hk').value === w.mm ? 0 : +$('#hk').value; }
+    t.gs = $('#gs').value; t.gr = $('#gr').value;
+    t.stitch = $('#sti').value; t.special = $('#spc').checked; t.smooth = $('#smo').checked;
+    t.mode = $('#smd').value; t.auto = $('#aut').checked; t.preset = $('#pre').value; t.sw = +$('#sw').value || 0; t.sh = +$('#sh').value || 0; t.mw = +$('#mw').value || 0; t.mh = +$('#mh').value || 0; t.unit = $('#un').value;
+    show();
+    const { est, g } = gaugeNow(); gUsed = g;
+    $('#gnote').textContent = `${+t.gs || +t.gr ? 'Your swatch' : 'Estimated gauge'}: ${g.sts} ${t.tech === 'interlock' || t.tech === 'filet' ? 'squares' : 'stitches'} × ${g.rows} rows per 4 in with a ${E.hookName(E.hookOf(t.weight, t))} hook.${+t.gs || +t.gr ? '' : ' Swatch to check.'}`;
+    if (!t.text.trim()) { grid = null; $('#mos').textContent = 'Type some words to see a preview.'; $('#fnote').textContent = ''; $('#sznote').textContent = ''; return; }
+    const mosaic = t.tech === 'overlay' || t.tech === 'inset', o = { ...t, width: 0, ratio: g.sts / g.rows, smooth: t.smooth && !mosaic };
+    const tg = target(g);
+    if (tg && (tg.W < 5 || tg.H < 5)) { $('#sznote').textContent = 'That size is too small for this yarn.'; return; }
+    $('#fnote').textContent = 'Checking which fonts fit…';
+    // every font gets its own letter height: as big as the size allows, or the smallest it reads clearly at
+    const fit = { ok: [], no: [], h: {} };
+    for (const [f] of FONTS) {
+      if (!alive()) return;
+      let h = t.height;
+      if (tg) { h = await E.fitHeight({ ...o, font: f }, tg.W, tg.H); if (!h) { fit.no.push({ f, why: 'too big for this size' }); continue; } }
+      else if (t.auto) { if (f !== t.font) { const r = await E.fontFit({ ...o, font: f, height: 60 }, t.tech); if (r.hard) fit.no.push({ f, ...r }); else fit.ok.push(f); continue; } h = await E.fontLeast({ ...o, font: f }, t.tech, alive); if (h === null) return; if (!h) { fit.no.push({ f, why: 'is not available', hard: true }); continue; } }
+      const r = await E.fontFit({ ...o, font: f, height: h, width: tg ? tg.W : 0 }, t.tech);
+      fit.h[f] = h; (r.ok ? fit.ok : fit.no).push(r.ok ? f : { f, ...r });
+    }
+    if (!alive()) return;
+    let used = fit.ok.includes(t.font) ? t.font : fit.ok[0] || 'block';
+    if (!tg && t.auto && !fit.h[used]) { const h = await E.fontLeast({ ...o, font: used }, t.tech, alive); if (!alive()) return; fit.h[used] = h || 7; }
     $('#fo').innerHTML = FONTS.filter(([f]) => fit.ok.includes(f) || (!fit.ok.length && f === 'block')).map(([v, n]) => `<option value="${esc(v)}" ${v === used ? 'selected' : ''}>${esc(n)}</option>`).join(''); last = used;
     $('#fontopts').hidden = used.startsWith('block'); $('#ls').disabled = !!E.SCRIPT[used]; $('#ls').title = E.SCRIPT[used] ? 'Script letters stay joined, so spacing is off' : ''; $('#sml').hidden = !used.startsWith('block') || mosaic;
-    const made = await E.textToGrid({ ...o, font: used }); if (!alive()) return; grid = made;
-    if (mosaic && grid.length % 2 === 0) grid.push('0'.repeat(grid[0].length)); // an odd number of rows ends on the background color, not a stripe
-    const p = { id: 'preview', grid, palette: pal(), b: 1, dirty: true, v: Date.now(), stitch: t.stitch, special: t.special && t.tech === 'overlay' };
-    const W = grid[0].length, H = grid.length;
-    $('#sz').textContent = `${(W / g.sts * 4).toFixed(0)} × ${(H / g.rows * 4).toFixed(0)} in`;
-    $('#szinfo').textContent = `${W} ${t.tech === 'interlock' || t.tech === 'filet' ? 'squares' : 'stitches'} × ${H} rows in ${E.WEIGHTS.find(w => w.id === t.weight).name.toLowerCase()} yarn (estimate).`;
+    const hUse = tg || t.auto ? (fit.h[used] || 7) : t.height;
+    if (tg || t.auto) $('#lh').value = hUse;
+    let made = await E.textToGrid({ ...o, font: used, height: hUse, width: tg ? tg.W : 0 }); if (!alive()) return;
+    if (tg) made = E.placeIn(made, tg.W, tg.H);
+    else if (mosaic && made.length % 2 === 0) made.push('0'.repeat(made[0].length)); // an odd number of rows ends on the background color, not a stripe
+    grid = made;
+    const p = { id: 'preview', grid, palette: pal(), b: 1, dirty: true, v: Date.now(), stitch: t.stitch, hook: t.hook || undefined, special: t.special && t.tech === 'overlay' };
+    const W = grid[0].length, H = grid.length, win = W / g.sts * 4, hin = H / g.rows * 4, rc = E.rowCount(t.tech, W, t.stitch);
+    $('#sz').textContent = `${fmt(win)} × ${fmt(hin)} in · ${fmt(win * 2.54)} × ${fmt(hin * 2.54)} cm`;
+    $('#szinfo').textContent = `${W} ${t.tech === 'interlock' || t.tech === 'filet' ? 'squares' : 'stitches'} × ${H} rows in ${E.WEIGHTS.find(w => w.id === t.weight).name.toLowerCase()} yarn with a ${E.hookName(E.hookOf(t.weight, t))} hook (estimate).`;
+    $('#sznote').innerHTML = (tg && tg.label ? `${esc(tg.label)}: ` : '') + `every row is ${rc.perRow} ${rc.unit}${rc.chain ? `, starting from a chain of ${rc.chain}` : ''}, and there are ${H} rows. The chart uses all ${(W * H).toLocaleString()} squares${tg ? ': the words are centered and the background fills every stitch around them' : ''}.` + (tg && tg.asked && tg.asked !== H && mosaic ? ` Mosaic needs an odd number of rows, so it's ${H} instead of ${tg.asked}.` : '');
     drawPv(p, t.tech, t.weight);
-    if (t.tech === 'overlay' || t.tech === 'inset') { const m = E.mosaic(p); $('#mos').innerHTML = (m.changed ? `${m.changed} squares get adjusted for mosaic.` : 'No adjustments needed for mosaic.') + (p.special ? ' ' + specialLine(p) : ''); }
+    if (mosaic) { const m = E.mosaic(p); $('#mos').innerHTML = (m.changed ? `${m.changed} squares get adjusted for mosaic.` : 'No adjustments needed for mosaic.') + (p.special ? ' ' + specialLine(p) : ''); }
     else $('#mos').textContent = '';
-    fontNote(fit, used, o, alive);
+    fontNote(fit, used, { ...o, height: hUse }, alive, tg);
   };
   wirePv(() => upd());
-  const later = () => { clearTimeout(timer); timer = setTimeout(upd, 150); };
+  const later = () => { clearTimeout(timer); timer = setTimeout(upd, 200); };
   $$('input,select,textarea', app).forEach(el => { el.addEventListener('input', later); el.addEventListener('change', later); });
+  $('#fo').addEventListener('change', () => { t.font = $('#fo').value; });
   editable($('#bgn'), v => { t.bgName = v; }); editable($('#fgn'), v => { t.fgName = v; });
   $('#mk').onclick = async () => {
     await upd(); if (!grid) { toast('Type some words first'); $('#tx').focus(); return; }
     const name = t.name.trim() || t.text.split('\n').join(' ').trim().slice(0, 40);
-    const p = newPattern(name, grid, [{ hex: t.bg, name: t.bgName }, { hex: t.fg, name: t.fgName }], { b: 1, size: { weight: t.weight }, stitch: t.tech === 'tapestry' ? t.stitch : undefined, special: t.tech === 'overlay' && t.special });
+    const size = { weight: t.weight }; if (t.hook) size.hook = t.hook; if (+t.gs || +t.gr) size.gauge = { [t.tech]: gUsed };
+    const p = newPattern(name, grid, [{ hex: t.bg, name: t.bgName }, { hex: t.fg, name: t.fgName }], { b: 1, size, stitch: t.tech === 'tapestry' ? t.stitch : undefined, special: t.tech === 'overlay' && t.special });
     ui(p.id).tech = t.tech; persist(); textState = null; location.hash = '#/p/' + p.id;
   };
-  upd();
+  show(); upd();
 }
 
 // ---------------------------------------------------------------- filet maker
@@ -977,8 +1054,8 @@ const HOWTO = [
  ['filet','Filet crochet',`<ul><li><b>What it is:</b> a mesh of open squares (<b>spaces</b>) and filled squares (<b>blocks</b>), made in one yarn or thread. The picture comes from solid against open, not from color, so it shows best held up to light or over a contrasting background.</li><li><b>Every square</b> is a dc post plus 2 stitches across. A <b>block</b> fills those 2 with dc. A <b>space</b> is ch 2 with 2 stitches skipped. Squares share their posts, so a row is 3 stitches per square, plus 1.</li><li><b>Foundation chain:</b> 3 × squares + 1, then add 2 if Row 1 starts with a block (first dc goes in the 4th ch from the hook), or add 4 if it starts with a space (first dc goes in the 8th ch from the hook). The Work tab gives you the exact number.</li><li><b>Starting each row:</b> turn, then ch 3 (counts as the first dc) if the row starts with a block, or ch 5 (counts as dc + ch 2) if it starts with a space.</li><li><b>Block over a space:</b> work the 2 dc into the ch-2 space, then dc in the next dc. <b>Space over a block:</b> ch 2, skip 2 dc, dc in the next dc. The Work tab tells you when a block sits over a space.</li><li><b>Direction:</b> Row 1 is the bottom row. You turn every row, so Row 1 reads right to left, Row 2 left to right, and so on (flipped if you turn on Left-handed).</li><li><b>Thread or yarn:</b> size 10 crochet thread with a 1.75 mm hook is traditional for doilies, curtains and table runners. Worsted yarn makes big squares for blankets and wall hangings. Pick it in the Size tab to see the finished size.</li><li><b>Finishing:</b> wet-block it flat and pin it square. Filet stretches out of shape easily until it's blocked.</li></ul><h3>Making a filet pattern</h3><ul><li><b>New filet design</b> (Library, or Filet in the top bar): pick squares across and rows, choose a starting shape, and tap Make pattern. You land in the Chart tab with drawing on.</li><li><b>Drawing:</b> tap or drag to fill blocks. Pick the space color in the palette to erase. <b>Mirror left and right</b> draws both halves at once, which is how most filet designs are made. <b>Add a border</b> puts a row of blocks all the way around. <b>Swap blocks and spaces</b> turns the design inside out.</li><li><b>Words:</b> use <a href="#/new/text">Text</a> and choose Filet crochet as the technique.</li><li><b>Existing charts:</b> any pattern can switch to Filet at the top. With more than 2 colors, pick which color is open in the Chart tab; every other color becomes a block.</li><li>Leave at least one row of spaces or a border around the design so the edges hold their shape.</li></ul>`],
  ['chart','Reading the chart',`<ul><li>Row numbers count up from the bottom: Row 1 is the bottom row. Tap a row to jump to it in the Work tab.</li><li>In mosaic: <b>X</b> = a dc. <b>Dot</b> = a plain sc in that row's color; the square only looks like the other color because the next row's dc covers it. In inset, a <b>ring</b> = ch and skip.</li><li>Stitch view colors each row with the yarn you're holding, which helps when a chart looks confusing.</li><li>Edit design: pick a color, then tap or drag on the chart to paint. Tap a color's name to rename it; tap its swatch to change it. Undo last stroke takes back your last drag.</li><li>The motif color decides what the mosaic and interlocking versions treat as the design.</li></ul>`],
  ['stitchbank','Stitch bank',`<ul><li>The <a href="#/stitches">Stitch bank</a> holds special stitches you'll see as symbols on overlay mosaic charts. Tap one for a picture of each step.</li><li>Search by name, or pick tags to narrow it down.</li><li>Left-handed switches the pictures and the steps.</li><li>Tap a name to rename it, drag ⋮⋮ to reorder, × to remove (with Undo). Add a stitch puts your own in the bank.</li><li>Read while I work keeps a stitch open in the small window while you crochet.</li></ul>`],
- ['sizing','Sizes and gauge',`<ul><li>Pick a yarn weight to see a suggested hook and an estimated gauge. Every size in Crochet Hub is an estimate until you swatch.</li><li>Make a 4-inch swatch in the technique you'll use, count stitches and rows, and type them in. The finished size updates.</li><li>Make it a certain size: type the width and height you want. Add background keeps the design the same and adds space around it. Scale design to fit makes the design bigger, then fills the rest.</li><li>Resize the chart: center it in an exact number of stitches (for a chain you already have), add or remove rows top and bottom, or scale it 2–4 times. Every change has Undo.</li><li>For mosaic, scaling by 3 keeps every block an odd number of rows, so letters stay crisp.</li></ul>`],
- ['text','Text to pattern',`<ul><li>Each line of text becomes a line of words. Block letters are built in and always available; the other fonts load from Google Fonts.</li><li>Letter height is in rows. Spacing and margins are in stitches and rows.</li><li>The Font list only shows fonts that stay readable with your words, letter height, technique and total width. Open Taller letters unlock more fonts to see how many rows each one needs.</li><li>Mockup shows the finished piece in yarn with a ruler, Close-up shows a few inches, and Chart shows the squares.</li><li>Smooth edges with special stitches (overlay only) uses stitches from the <a href="#/stitches">Stitch bank</a> where a letter slants or curves: 2 or 3 dc in one stitch, and diagonals.</li><li>Thicker strokes and Detail only apply to the Google fonts.</li><li>For mosaic, try a few letter heights and margins. The count of adjusted squares updates as you go, and lower is cleaner.</li><li>Total width 0 fits the words. Type a number to set an exact width, like a chain you already have.</li></ul>`],
+ ['sizing','Sizes and gauge',`<ul><li>Start with yarn, hook and stitch. Pick a yarn weight and the suggested hook is chosen for you; pick a bigger or smaller hook and the gauge estimate changes with it. Tapestry can be sc, hdc or dc. Mosaic, interlocking and filet come with their own stitches. Every size in Crochet Hub is an estimate until you swatch.</li><li>Make a 4-inch swatch in the technique you'll use, count stitches and rows, and type them in. The finished size updates.</li><li>Make it a certain size: pick a standard size (dishcloth to king), type a measurement, or type an exact stitch count. Mosaic always gets an odd number of rows. Add background keeps the design the same and adds space around it. Scale design to fit makes the design bigger, then fills the rest.</li><li>Resize the chart: center it in an exact number of stitches (for a chain you already have), add or remove rows top and bottom, or scale it 2–4 times. Every change has Undo.</li><li>For mosaic, scaling by 3 keeps every block an odd number of rows, so letters stay crisp.</li></ul>`],
+ ['text','Text to pattern',`<ul><li>Each line of text becomes a line of words. Block letters are built in and always available; the other fonts load from Google Fonts.</li><li>Work top to bottom: yarn, hook and stitch first, then size, then the words.</li><li>Size by: <b>Fit to the words</b> makes the piece just big enough for the smallest letters your font reads clearly at. <b>Standard size</b>, <b>Stitch count</b> and <b>Measurement</b> make the letters as big as that size allows, center them, and fill every other stitch with background.</li><li>Letter height is in rows. Spacing and margins are in stitches and rows.</li><li>The Font list only shows fonts that stay readable with your words, size and technique. Open Taller letters unlock more fonts to see how many rows each one needs.</li><li>Mockup shows the finished piece in yarn with a ruler, Close-up shows a few inches, and Chart shows the squares.</li><li>Smooth edges with special stitches (overlay only) uses stitches from the <a href="#/stitches">Stitch bank</a> where a letter slants or curves: 2 or 3 dc in one stitch, and diagonals.</li><li>Thicker strokes and Detail only apply to the Google fonts.</li><li>For mosaic, try a few letter heights and margins. The count of adjusted squares updates as you go, and lower is cleaner.</li><li>Total width 0 fits the words. Type a number to set an exact width, like a chain you already have.</li></ul>`],
  ['image','Chart images',`<ul><li>Use a screenshot of a pixel or bead chart where every square is the same size. Crop out labels and toolbars first for the best result.</li><li>It guesses squares across and down from the grid lines. If the preview looks stretched or doubled, fix those two numbers.</li><li>Colors: pick how many colors the chart really has. Rename and fix colors or squares in the Chart tab after.</li></ul>`],
  ['print','Printing and PDFs',`<ul><li>Print tracker (in Notes and print) prints the chart and every row with a checkbox for each step, in the technique you have picked.</li><li>On iPhone: tap Share, then Print, then pinch out on the preview to save it as a PDF.</li></ul>`],
  ['sync','Google Sheet sync and backups',`<ul><li>Without sync, everything saves in this browser only. With sync, your patterns, links and progress save to a Google Sheet you own, so your phone and computer match.</li><li>Set it up once in <a href="#/settings">Settings</a>; the walkthrough there shows each screen. Then paste the same link on each device.</li><li>The dot in the top bar shows sync: green is saved, yellow is saving, red means it couldn't reach your sheet.</li><li>Download backup saves everything as a file; Restore brings it back.</li></ul>`]

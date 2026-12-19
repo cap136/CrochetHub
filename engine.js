@@ -250,26 +250,57 @@ E.rows = (p, tech, opts) => {
 
 // ---------- sizing
 E.WEIGHTS = [
-  {id:'thread10', name:'Crochet thread size 10', hook:'1.75 mm', sts:36, rows:40},
-  {id:'fingering', name:'Fingering (1)', hook:'2.75 mm', sts:28, rows:32},
-  {id:'sport', name:'Sport (2)', hook:'3.5 mm', sts:24, rows:27},
-  {id:'dk', name:'DK (3)', hook:'4 mm', sts:20, rows:23},
-  {id:'worsted', name:'Worsted (4)', hook:'5 mm', sts:16, rows:18},
-  {id:'aran', name:'Aran (4)', hook:'5.5 mm', sts:15, rows:17},
-  {id:'bulky', name:'Bulky (5)', hook:'6.5 mm', sts:12, rows:13},
-  {id:'superbulky', name:'Super bulky (6)', hook:'9 mm', sts:8, rows:9}
+  {id:'thread10', name:'Crochet thread size 10', hook:'1.75 mm', mm:1.75, sts:36, rows:40},
+  {id:'fingering', name:'Fingering (1)', hook:'2.75 mm', mm:2.75, sts:28, rows:32},
+  {id:'sport', name:'Sport (2)', hook:'3.5 mm', mm:3.5, sts:24, rows:27},
+  {id:'dk', name:'DK (3)', hook:'4 mm', mm:4, sts:20, rows:23},
+  {id:'worsted', name:'Worsted (4)', hook:'5 mm', mm:5, sts:16, rows:18},
+  {id:'aran', name:'Aran (4)', hook:'5.5 mm', mm:5.5, sts:15, rows:17},
+  {id:'bulky', name:'Bulky (5)', hook:'6.5 mm', mm:6.5, sts:12, rows:13},
+  {id:'superbulky', name:'Super bulky (6)', hook:'9 mm', mm:9, sts:8, rows:9}
+];
+// hooks (mm, US label). A bigger hook than the suggested one makes bigger stitches.
+E.HOOKS = [[1.75,'steel 6'],[2.25,'B'],[2.75,'C'],[3.25,'D'],[3.5,'E'],[3.75,'F'],[4,'G'],[4.5,'7'],[5,'H'],[5.5,'I'],[6,'J'],[6.5,'K'],[8,'L'],[9,'M/N'],[10,'N/P'],[12,'P'],[15,'Q']];
+E.hookName = mm => { const h = E.HOOKS.find(x => x[0] === +mm); return h ? `${h[0]} mm (${h[1]})` : `${mm} mm`; };
+E.hookOf = (weightId, p) => { const hk = p && (p.hook || (p.size && p.size.hook)); const w = E.WEIGHTS.find(x => x.id === weightId) || E.WEIGHTS[3]; return hk ? +hk : w.mm; };
+// common finished sizes in inches (width x length); all estimates
+E.SIZES = [
+  ['coaster','Coaster',4,4],['dishcloth','Dishcloth',9,9],['lovey','Lovey',12,12],['pillow','Pillow cover',16,16],['wall','Wall hanging',20,30],['scarf','Scarf',8,60],
+  ['stroller','Stroller blanket',30,35],['baby','Baby blanket',36,42],['lapghan','Lapghan',36,48],['throw','Throw',50,60],['largethrow','Large throw',60,72],
+  ['twin','Twin',66,90],['full','Full',80,90],['queen','Queen',90,100],['king','King',108,100]
 ];
 // tapestry stitches: size compared with sc in the same yarn
 E.STITCHES = {sc:{name:'Single crochet (sc)', w:1, h:1}, hdc:{name:'Half double crochet (hdc)', w:0.875, h:0.611}, dc:{name:'Double crochet (dc)', w:0.85, h:0.46}};
 // default gauge per 4 in for a technique (estimate)
 E.gauge = (weightId, tech, p) => {
   const w = E.WEIGHTS.find(x => x.id === weightId) || E.WEIGHTS[3];
-  if (tech === 'tapestry' && p && p.stitch && p.stitch !== 'sc' && E.STITCHES[p.stitch]) { const z = E.STITCHES[p.stitch]; return {sts: +(w.sts*z.w).toFixed(1), rows: +(w.rows*z.h).toFixed(1)}; }
-  if (tech === 'interlock') return {sts: +(w.sts/2).toFixed(1), rows: +(w.rows/2).toFixed(1)};
-  if (tech === 'filet') return {sts: +(w.sts/3).toFixed(1), rows: +(w.rows/2).toFixed(1)};
-  if (tech === 'overlay' || tech === 'inset') return {sts: w.sts, rows: +(w.rows*1.1).toFixed(1)};
-  return {sts: w.sts, rows: w.rows};
+  const f = Math.max(0.5, Math.min(2, w.mm / E.hookOf(weightId, p))); // hook bigger than suggested = fewer stitches per 4 in
+  const r = v => +(v * f).toFixed(1);
+  if (tech === 'tapestry' && p && p.stitch && p.stitch !== 'sc' && E.STITCHES[p.stitch]) { const z = E.STITCHES[p.stitch]; return {sts: r(w.sts*z.w), rows: r(w.rows*z.h)}; }
+  if (tech === 'interlock') return {sts: r(w.sts/2), rows: r(w.rows/2)};
+  if (tech === 'filet') return {sts: r(w.sts/3), rows: r(w.rows/2)};
+  if (tech === 'overlay' || tech === 'inset') return {sts: r(w.sts), rows: r(w.rows*1.1)};
+  return {sts: r(w.sts), rows: r(w.rows)};
 };
+// what each technique is worked in (mosaic, interlocking and filet stitches come with the technique)
+E.techStitch = (tech, st) => tech === 'tapestry' ? (E.STITCHES[st] || E.STITCHES.sc).name
+  : tech === 'overlay' ? 'Sc in back loops, with dc dropped into the front loop 2 rows below'
+  : tech === 'inset' ? 'Sc through both loops, with ch-and-skip and dc dropped 2 rows below'
+  : tech === 'interlock' ? 'Two filet meshes (dc, ch 1), one per color'
+  : 'Dc posts with 2-dc blocks or ch-2 spaces';
+// foundation chain and stitches per row, so every stitch in the chart is counted
+E.rowCount = (tech, W, st) => {
+  if (tech === 'filet') return {perRow: 3*W + 1, chain: `${3*W+3} to ${3*W+5}`, unit: 'stitches (3 per square + 1)'};
+  if (tech === 'interlock') return {perRow: W, chain: null, unit: 'mesh squares per color'};
+  if (tech === 'tapestry' && st && st !== 'sc') return {perRow: W, chain: W + 2, unit: st};
+  return {perRow: W, chain: W + 1, unit: tech === 'tapestry' ? 'sc' : 'stitches'};
+};
+// a target size in inches (or cm) -> stitches and rows. Mosaic needs an odd number of rows.
+E.toStitches = (wIn, hIn, g, tech) => {
+  const W = Math.max(3, Math.round(wIn / 4 * g.sts)); let H = Math.max(3, Math.round(hIn / 4 * g.rows));
+  return {W, H: E.oddRows(H, tech)};
+};
+E.oddRows = (H, tech) => (tech === 'overlay' || tech === 'inset') && H % 2 === 0 ? H - 1 : H;
 E.chartSize = (p, tech) => {
   const H = p.grid.length, W = p.grid[0].length;
   if (tech === 'interlock') return {w: W, h: H};
@@ -422,6 +453,26 @@ E.fontMin = async (o, tech, alive) => {
   for (let h = o.height + 1; h <= 90; h++) { if (alive && !alive()) return null; const r = await E.fontFit({...o, height: h}, tech); if (r.hard) return 0; if (r.ok) return o.font.startsWith('block') ? 7 * Math.round(h / 7) : h; if (h % 4 === 0) await new Promise(q => setTimeout(q, 0)); }
   return 0;
 };
+// biggest letter height whose words fit inside W stitches x H rows (with the margin)
+const fhMemo = new Map();
+E.fitHeight = async (o, W, H) => {
+  const key = JSON.stringify([o.text, o.font, o.spacing, o.lineGap, o.pad, o.bold, o.threshold, o.ratio, o.smooth, W, H]);
+  if (fhMemo.has(key)) return fhMemo.get(key);
+  const fits = async h => { const g = await E.textToGrid({...o, height: h, width: 0}); return g[0].length <= W && g.length <= H; };
+  const block = o.font.startsWith('block');
+  let lo = block ? 7 : 5, hi = Math.min(120, H), best = 0;
+  if (await fits(lo)) { best = lo; while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (await fits(mid)) { best = mid; lo = mid; } else hi = mid - 1; } }
+  if (block && best) best = 7 * Math.max(1, Math.round(best / 7)); // block letters grow in steps of 7 rows
+  if (fhMemo.size > 2000) fhMemo.clear(); fhMemo.set(key, best); return best;
+};
+// smallest letter height that reads clearly with this font (0 if none up to 90)
+E.fontLeast = async (o, tech, alive) => {
+  const block = o.font.startsWith('block');
+  for (let h = block ? 7 : 5; h <= 90; h += block ? 7 : 1) { if (alive && !alive()) return null; const r = await E.fontFit({...o, height: h, width: 0}, tech); if (r.hard) return 0; if (r.ok) return h; if (block || h % 4 === 0) await new Promise(q => setTimeout(q, 0)); }
+  return 0;
+};
+// put a text grid in the middle of exactly W x H, background filling the rest
+E.placeIn = (grid, W, H) => { const out = grid.map(r => r.length < W ? r.padEnd(W, '0') : r.slice(0, W)); const extra = H - out.length, top = Math.max(0, Math.floor(extra / 2)), blank = '0'.repeat(W); return [...Array(top).fill(blank), ...out, ...Array(Math.max(0, extra - top)).fill(blank)].slice(0, H); };
 function trim(bm){
   let top = 0, bot = bm.length - 1, l = Infinity, r = -1;
   const has = row => row.some(v => v);
