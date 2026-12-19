@@ -359,8 +359,9 @@ function fontLine(o, line, k, wantRef) {
   const left = Math.ceil(mt.actualBoundingBoxLeft || 0), right = Math.ceil(mt.actualBoundingBoxRight || mt.width);
   const chars = Array.from(line), extra = o.spacing * kx * Math.max(0, chars.length - 1);
   cvs.width = Math.max(k, Math.ceil(left + right + extra + 4*kx)); cvs.height = Math.max(k, asc + desc + 2);
-  const draw = bold => {
-    cx.fillStyle = '#fff'; cx.fillRect(0,0,cvs.width,cvs.height); cx.fillStyle = cx.strokeStyle = '#000'; cx.font = `${size}px "${fam}"`; cx.textBaseline = 'alphabetic'; cx.lineWidth = k * 0.9;
+  const hair = THIN[fam] || 0; // fonts with hairline strokes get a light outline so thin parts still make a stitch
+  const draw = (bold, boost = true) => {
+    cx.fillStyle = '#fff'; cx.fillRect(0,0,cvs.width,cvs.height); cx.fillStyle = cx.strokeStyle = '#000'; cx.font = `${size}px "${fam}"`; cx.textBaseline = 'alphabetic'; cx.lineWidth = bold ? k * 0.9 + (boost ? hair * kx : 0) : hair * kx; bold = bold || (boost && hair > 0);
     let x = left + kx;
     const put = t => { cx.fillText(t, x, asc + 1); if (bold) cx.strokeText(t, x, asc + 1); };
     if (o.spacing) chars.forEach((ch,i) => { x = left + kx + cx.measureText(chars.slice(0,i).join('')).width + i * o.spacing * kx; put(ch); }); else put(line);
@@ -375,7 +376,7 @@ function fontLine(o, line, k, wantRef) {
     for (let y = r*k; y < Math.min((r+1)*k, H); y++) for (let x = Math.round(c*kx); x < x1; x++) { n++; dark += d[y*W+x]; }
     const cov = n ? dark/n : 0, v = n && cov >= th ? 1 : 0; bm[r][c] = v; ink += cov; err += Math.abs(cov - v);
   }
-  return {bm: trim(bm), err: ink ? err/ink : 1, ref: wantRef ? {d: o.bold ? draw(false) : d, w: W, h: H, min: k*kx*0.12, cell: k*kx} : null};
+  return {bm: trim(bm), err: ink ? err/ink : 1, ref: wantRef ? {d: o.bold || hair ? draw(false, false) : d, w: W, h: H, min: k*kx*0.12, cell: k*kx} : null};
 }
 // ---------- letter thickness and style, always inside each letter's own box so the size and spacing never change
 // k = -1 thinner, 0 as drawn, 1-4 = that many stitches thicker
@@ -480,6 +481,10 @@ E.ERR = 0.26; // how much of the letter shape can be lost to rounding
 // joined-up fonts: thin loops can close without hurting, but they need a sensible minimum height
 const SCRIPT = {'Pacifico':16, 'Lobster':20, 'Dancing Script':24, 'Satisfy':20, 'Great Vibes':36};
 E.SCRIPT = SCRIPT;
+// fonts that are hard to read small: thin hairlines, stencil gaps or fine detail. Hairline boost (in stitches) and a minimum letter height.
+const THIN = {'Abril Fatface':0.7, 'Graduate':0.4, 'Stardos Stencil':0.45, 'Patrick Hand':0.45, 'Great Vibes':0.35, 'Dancing Script':0.3, 'Satisfy':0.3};
+const MINH = {'Abril Fatface':26, 'Graduate':20, 'Stardos Stencil':24, 'Patrick Hand':20, 'Press Start 2P':16, 'Ultra':18, 'Bungee':16, 'Bowlby One':16, 'Alfa Slab One':16};
+E.THIN = THIN; E.MINH = MINH;
 const fitMemo = new Map();
 E.fontFit = async (o, tech) => {
   const key = JSON.stringify([o.text, o.font, o.height, o.spacing, o.bold, o.threshold, o.ratio, o.smooth, o.width, o.pad, o.padT, o.padB, o.padL, o.padR, o.thick, tech]);
@@ -493,6 +498,7 @@ E.fontFit = async (o, tech) => {
       if (!hasGlyphs(o.font, o.text)) return bad('is missing a character you typed', true);
     }
     if (SCRIPT[o.font] && o.height < SCRIPT[o.font] * (tech === 'overlay' || tech === 'inset' ? 1.25 : 1)) return bad('too small');
+    if (MINH[o.font] && o.height < MINH[o.font] * (tech === 'overlay' || tech === 'inset' ? 1.2 : 1)) return bad('too small');
     for (const line of lines) {
       const r = block ? {bm: blockLine(o, line), err: 0} : fontLine(o, line, 6, true);
       const slack = block ? 0 : Math.floor(line.replace(/\s/g,'').length / (SCRIPT[o.font] ? 3 : 6));
