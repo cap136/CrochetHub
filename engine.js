@@ -265,10 +265,21 @@ E.hookName = mm => { const h = E.HOOKS.find(x => x[0] === +mm); return h ? `${h[
 E.hookOf = (weightId, p) => { const hk = p && (p.hook || (p.size && p.size.hook)); const w = E.WEIGHTS.find(x => x.id === weightId) || E.WEIGHTS[3]; return hk ? +hk : w.mm; };
 // common finished sizes in inches (width x length); all estimates
 E.SIZES = [
-  ['coaster','Coaster',4,4],['dishcloth','Dishcloth',9,9],['lovey','Lovey',12,12],['pillow','Pillow cover',16,16],['wall','Wall hanging',20,30],['scarf','Scarf',8,60],
-  ['stroller','Stroller blanket',30,35],['baby','Baby blanket',36,42],['lapghan','Lapghan',36,48],['throw','Throw',50,60],['largethrow','Large throw',60,72],
-  ['twin','Twin',66,90],['full','Full',80,90],['queen','Queen',90,100],['king','King',108,100]
+  // [id, name, width in, length in, group]
+  ['coaster','Coaster',4,4,'Small and home'],['washcloth','Washcloth',8,8,'Small and home'],['dishcloth','Dishcloth',9,9,'Small and home'],['lovey','Lovey',12,12,'Small and home'],
+  ['placemat','Placemat',18,12,'Small and home'],['pillow14','Pillow cover, small',14,14,'Small and home'],['pillow','Pillow cover',16,16,'Small and home'],['pillow18','Pillow cover, large',18,18,'Small and home'],
+  ['tote','Tote bag panel',14,16,'Small and home'],['bathmat','Bath mat',20,32,'Small and home'],['runner','Table runner',14,72,'Small and home'],['scarf','Scarf',8,60,'Small and home'],
+  ['f4x6','4 × 6 frame',4,6,'Wall hangings (frame sizes)'],['f5x7','5 × 7 frame',5,7,'Wall hangings (frame sizes)'],['f8x8','8 × 8 frame',8,8,'Wall hangings (frame sizes)'],['f8x10','8 × 10 frame',8,10,'Wall hangings (frame sizes)'],
+  ['f85x11','8.5 × 11 (letter) frame',8.5,11,'Wall hangings (frame sizes)'],['f10x10','10 × 10 frame',10,10,'Wall hangings (frame sizes)'],['f11x14','11 × 14 frame',11,14,'Wall hangings (frame sizes)'],['f12x12','12 × 12 frame',12,12,'Wall hangings (frame sizes)'],
+  ['f12x16','12 × 16 frame',12,16,'Wall hangings (frame sizes)'],['f12x18','12 × 18 frame',12,18,'Wall hangings (frame sizes)'],['f16x20','16 × 20 frame',16,20,'Wall hangings (frame sizes)'],['f18x24','18 × 24 frame',18,24,'Wall hangings (frame sizes)'],
+  ['f20x20','20 × 20 frame',20,20,'Wall hangings (frame sizes)'],['f20x24','20 × 24 frame',20,24,'Wall hangings (frame sizes)'],['f20x30','20 × 30 frame',20,30,'Wall hangings (frame sizes)'],['f24x24','24 × 24 frame',24,24,'Wall hangings (frame sizes)'],
+  ['f24x30','24 × 30 frame',24,30,'Wall hangings (frame sizes)'],['f24x36','24 × 36 (poster) frame',24,36,'Wall hangings (frame sizes)'],['f30x40','30 × 40 frame',30,40,'Wall hangings (frame sizes)'],['f36x48','36 × 48 frame',36,48,'Wall hangings (frame sizes)'],
+  ['tap','Tapestry banner',24,36,'Wall hangings (frame sizes)'],
+  ['preemie','Preemie / car seat blanket',18,24,'Baby'],['security','Security blanket',14,17,'Baby'],['stroller','Stroller blanket',30,35,'Baby'],['receiving','Receiving blanket',40,40,'Baby'],['baby','Baby blanket',36,42,'Baby'],['crib','Crib blanket',45,60,'Baby'],
+  ['lapghan','Lapghan',36,48,'Blankets'],['throw','Throw',50,60,'Blankets'],['largethrow','Large throw',60,72,'Blankets'],['twin','Twin',66,90,'Blankets'],['twinxl','Twin XL',66,96,'Blankets'],['full','Full',80,90,'Blankets'],
+  ['queen','Queen',90,100,'Blankets'],['king','King',108,100,'Blankets'],['calking','California king',104,108,'Blankets']
 ];
+
 // tapestry stitches: size compared with sc in the same yarn
 E.STITCHES = {sc:{name:'Single crochet (sc)', w:1, h:1}, hdc:{name:'Half double crochet (hdc)', w:0.875, h:0.611}, dc:{name:'Double crochet (dc)', w:0.85, h:0.46}};
 // default gauge per 4 in for a technique (estimate)
