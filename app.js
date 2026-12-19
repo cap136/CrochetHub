@@ -186,6 +186,10 @@ function drawChart(cv, p, tech, cs, view, rowFrom, rowTo, hl) {
       }
     }
   }
+  if (hl && hl.fadeOthers && hl.row != null) { // every row but the one being worked is faded
+    cx.fillStyle = getComputedStyle(cv.parentNode).backgroundColor || '#fff'; cx.globalAlpha = .6;
+    const y = (hl.row - rowFrom) * cs; if (y > 0) cx.fillRect(0, 0, W * cs, y); cx.fillRect(0, y + cs, W * cs, (rowTo - rowFrom + 1) * cs - y - cs); cx.globalAlpha = 1;
+  }
   if (hl) {
     if (hl.row != null && hl.row >= rowFrom && hl.row <= rowTo) {
       const y = (hl.row - rowFrom) * cs; cx.strokeStyle = '#e2643c'; cx.lineWidth = Math.max(2, cs / 4); cx.strokeRect(1, y, W * cs - 2, cs);
@@ -424,7 +428,7 @@ function tabWork(p, box) {
   const view = { marks: u.marks, sv: false, mirror };
   const W = p.grid[0].length;
   const cs = Math.max(8, Math.min(16, Math.floor(($('#stripbox').clientWidth - 40) / W)));
-  drawChart($('#strip'), p, tech, cs, view, from, to, { row: chartRowTD, cols: nxt && nxt[2] });
+  drawChart($('#strip'), p, tech, cs, view, from, to, { row: chartRowTD, cols: nxt && nxt[2], fadeOthers: true });
   if (nxt && nxt[2]) { const c0 = mirror ? W - 1 - nxt[2][1] : nxt[2][0], sb = $('#stripbox'); sb.scrollLeft = Math.max(0, c0 * cs - sb.clientWidth / 2 + (nxt[2][1] - nxt[2][0]) * cs / 2); }
   // whole piece: rows not worked yet are faded, the current row outlined
   const wcs = Math.max(1, Math.min(10, Math.floor(($('#wholebox').clientWidth - 40) / W), Math.floor(240 / H)));
