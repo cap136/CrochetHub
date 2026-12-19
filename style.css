@@ -203,3 +203,4 @@ details.step[open]>summary{border-bottom:1px solid var(--ln)}
 .chips button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}.chips button[aria-pressed=true] .mut{color:#fff}
 @media(min-width:900px){.designer>div:last-child{position:sticky;top:72px}}
 @media(prefers-reduced-motion:reduce){details.step>summary::after{transition:none}}
+.chips button.toosmall{opacity:.45;text-decoration:line-through;text-decoration-thickness:1px}.chips button.toosmall[aria-pressed=true]{opacity:.75}

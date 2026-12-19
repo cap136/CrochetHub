@@ -722,7 +722,7 @@ const THICK = [[-1, 'Thinner'], [0, 'As drawn'], [1, '1 stitch thicker'], [2, '2
 const fontName = f => (FONTS.find(x => x[0] === f) || [f, f])[1].replace(/ \(.*/, '');
 let textState = null;
 // shared pickers: yarn, hook (suggested one marked), stitch per technique
-const hookPick = (id, weightId, hook) => { const w = E.WEIGHTS.find(x => x.id === weightId) || E.WEIGHTS[3], cur = hook ? +hook : w.mm; return `<select id="${id}">${E.HOOKS.map(([mm]) => `<option value="${mm}" ${mm === cur ? 'selected' : ''}>${E.hookName(mm)}${mm === w.mm ? ' · suggested' : ''}</option>`).join('')}</select>`; };
+const hookPick = (id, weightId, hook) => { const w = E.WEIGHTS.find(x => x.id === weightId) || E.WEIGHTS[3], cur = hook ? +hook : w.mm, i0 = E.HOOKS.findIndex(h => h[0] === w.mm), near = E.HOOKS.filter((_, i) => Math.abs(i - i0) <= 2), far = E.HOOKS.filter((_, i) => Math.abs(i - i0) > 2), opt = ([mm]) => `<option value="${mm}" ${mm === cur ? 'selected' : ''}>${E.hookName(mm)}${mm === w.mm ? ' · suggested' : ''}</option>`; return `<select id="${id}"><optgroup label="Usual for this yarn">${near.map(opt).join('')}</optgroup><optgroup label="Other hooks">${far.map(opt).join('')}</optgroup></select>`; };
 const sizePick = (id, v) => `<select id="${id}">${[...new Set(E.SIZES.map(z => z[4]))].map(gp => `<optgroup label="${esc(gp)}">${E.SIZES.filter(z => z[4] === gp).map(([k, n, w, h]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${n}${n.includes(' frame') ? '' : ` · ${w} × ${h} in`}</option>`).join('')}</optgroup>`).join('')}</select>`;
 // tap-to-pick standard sizes: a row of groups, then the sizes in that group (a hidden select keeps the value)
 const presetChips = (id, v) => { const z = E.SIZES.find(x => x[0] === v) || E.SIZES.find(x => x[0] === 'throw'), groups = [...new Set(E.SIZES.map(x => x[4]))];
@@ -749,7 +749,8 @@ function renderText() {
   <p class="small"><a href="#/howto/text">Tips for text patterns</a></p>
   <div class="designer">
     <div class="card" style="display:grid;gap:10px">
-      <details class="step" data-step="1" ${t.step === 1 ? 'open' : ''}><summary><b>1. Yarn, hook and stitch</b><span class="recap" id="rc1"></span></summary><div class="stepbody">
+      <details class="step" data-step="1" ${t.step === 1 ? 'open' : ''}><summary><b>1. Technique, yarn and hook</b><span class="recap" id="rc1"></span></summary><div class="stepbody">
+      <p class="small mut" style="margin:0">The technique decides which stitches, colors and letter styles you can use, so it comes first.</p>
       <div class="grid2">
         <label class="field">Technique<select id="tc">${TECH_KEYS.map(k => `<option value="${k}" ${k === t.tech ? 'selected' : ''}>${E.TECHS[k].name}</option>`).join('')}</select></label>
         <label class="field">Yarn weight<select id="yw">${E.WEIGHTS.map(w => `<option value="${w.id}" ${w.id === t.weight ? 'selected' : ''}>${w.name}</option>`).join('')}</select></label>
@@ -762,13 +763,18 @@ function renderText() {
         <label class="field">Rows per 4 in<input id="gr" type="number" step="0.5" min="1" inputmode="decimal" value="${t.gr}" placeholder="estimate"></label>
       </div></details>
       <p class="small mut" id="gnote"></p>
-<div class="row"><button class="btn sm" type="button" data-next="2">Next: Size</button></div>
+      <div class="row"><button class="btn sm" type="button" data-next="2">Next: Words</button></div>
       </div></details>
-      <details class="step" data-step="2" ${t.step === 2 ? 'open' : ''}><summary><b>2. Size</b><span class="recap" id="rc2"></span></summary><div class="stepbody">
+      <details class="step" data-step="2" ${t.step === 2 ? 'open' : ''}><summary><b>2. Words</b><span class="recap" id="rc2"></span></summary><div class="stepbody">
+      <label class="field">Text (each line becomes a row of words)<textarea id="tx">${esc(t.text)}</textarea></label>
+      <p class="small mut" style="margin:0">Your words decide which sizes are big enough, so they come before size.</p>
+      <div class="row"><button class="btn sm" type="button" data-next="3">Next: Size</button></div>
+      </div></details>
+      <details class="step" data-step="3" ${t.step === 3 ? 'open' : ''}><summary><b>3. Size and margins</b><span class="recap" id="rc3"></span></summary><div class="stepbody">
       <div class="techs" role="group" aria-label="Size by" style="margin:0">${SIZE_MODES.map(([k, n]) => `<button type="button" data-smd="${k}" aria-pressed="${k === t.mode}">${n.replace(/ \(.*/, '')}</button>`).join('')}</div>
       <select id="smd" hidden>${SIZE_MODES.map(([k, n]) => `<option value="${k}" ${k === t.mode ? 'selected' : ''}>${n}</option>`).join('')}</select>
       <div id="m-fit"><label class="tg"><input type="checkbox" id="aut" ${t.auto ? 'checked' : ''}> Smallest letters this font needs to read clearly</label></div>
-      <div id="m-preset" style="display:grid;gap:8px">${presetChips('pre', t.preset)}<label class="tg"><input type="checkbox" id="land" ${t.land ? 'checked' : ''}> Turn it sideways (wider than tall)</label></div>
+      <div id="m-preset" style="display:grid;gap:8px">${presetChips('pre', t.preset)}<span class="small mut" id="psnote"></span><label class="tg"><input type="checkbox" id="land" ${t.land ? 'checked' : ''}> Turn it sideways (wider than tall)</label></div>
       <div id="m-count" class="grid2"><label class="field"><span id="swl">Stitches</span> across<input id="sw" type="number" min="5" max="800" inputmode="numeric" value="${t.sw}"></label><label class="field">Rows<input id="sh" type="number" min="5" max="1000" inputmode="numeric" value="${t.sh}"></label></div>
       <div id="m-measure" class="grid2"><label class="field">Width<input id="mw" type="number" min="1" step="0.5" inputmode="decimal" value="${t.mw}"></label><label class="field">Height<input id="mh" type="number" min="1" step="0.5" inputmode="decimal" value="${t.mh}"></label><label class="field">Units<select id="un"><option value="in" ${t.unit === 'in' ? 'selected' : ''}>inches</option><option value="cm" ${t.unit === 'cm' ? 'selected' : ''}>cm</option></select></label></div>
       <div class="field"><span id="pdl">Margins (stitches and rows of background)</span>
@@ -777,28 +783,28 @@ function renderText() {
         </div>
         <label class="tg"><input type="checkbox" id="msame" ${t.same ? 'checked' : ''}> Same on all sides</label>
       </div>
-      <label class="field" id="scl">Letter size (the piece stays the same size)<input id="sc" type="range" min="20" max="100" step="5" value="${t.scale}" style="accent-color:var(--acc)"><span class="small mut" id="scv"></span></label>
-      <div id="lockw"><button class="btn sm" type="button" id="lock">Keep this size so I can scale the letters</button></div>
       <p class="note" id="sznote" style="margin:0"></p>
-
-<div class="row"><button class="btn sm" type="button" data-next="3">Next: Words and font</button></div>
+      <div class="row"><button class="btn sm" type="button" data-next="4">Next: Lines and font</button></div>
       </div></details>
-      <details class="step" data-step="3" ${t.step === 3 ? 'open' : ''}><summary><b>3. Words and font</b><span class="recap" id="rc3"></span></summary><div class="stepbody">
-      <label class="field">Text (each line becomes a row of words)<textarea id="tx">${esc(t.text)}</textarea></label>
+      <details class="step" data-step="4" ${t.step === 4 ? 'open' : ''}><summary><b>4. Lines and font</b><span class="recap" id="rc4"></span></summary><div class="stepbody">
       <div class="field">Lines<div class="techs" role="group" aria-label="Lines" style="margin:0"><button type="button" data-br="auto" aria-pressed="${t.breaks === 'auto'}">Best fit for my size</button><button type="button" data-br="mine" aria-pressed="${t.breaks === 'mine'}">Keep my line breaks</button></div><span class="small mut" id="brnote"></span></div>
       <div class="field">Line sizes<div class="techs" role="group" aria-label="Line sizes" style="margin:0"><button type="button" data-fl="0" aria-pressed="${!t.fill}">All the same</button><button type="button" data-fl="1" aria-pressed="${!!t.fill}">Fill each line (short lines get bigger)</button></div></div>
-      <label class="tg"><input type="checkbox" id="asp" ${t.autoSp ? 'checked' : ''}> Automatic spacing (grows and shrinks with the letters)</label>
       <label class="field">Font<select id="fo">${FONTS.map(([v, n]) => `<option value="${esc(v)}" ${v === t.font ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
       <div class="small mut" id="fnote" aria-live="polite"></div>
       <div class="grid2">
         <label class="field" id="lhl">Letter height (rows)<input id="lh" type="number" min="5" max="120" step="1" value="${t.height}" inputmode="numeric"></label>
-        <label class="field">Space between letters<input id="ls" type="number" min="0" max="40" value="${t.spacing}" inputmode="numeric"></label>
-        <label class="field">Space between lines<input id="lg" type="number" min="0" max="80" value="${t.lineGap}" inputmode="numeric"></label>
         <label class="field">Line alignment<select id="al">${['left', 'center', 'right'].map(a => `<option ${a === t.align ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
       </div>
-<div class="row"><button class="btn sm" type="button" data-next="4">Next: Look</button></div>
+      <label class="field" id="scl">Letter size (the piece stays the same size)<input id="sc" type="range" min="20" max="100" step="5" value="${t.scale}" style="accent-color:var(--acc)"><span class="small mut" id="scv"></span></label>
+      <div id="lockw"><button class="btn sm" type="button" id="lock">Keep this size so I can scale the letters</button></div>
+      <label class="tg"><input type="checkbox" id="asp" ${t.autoSp ? 'checked' : ''}> Automatic spacing (grows and shrinks with the letters)</label>
+      <div class="grid2">
+        <label class="field">Space between letters<input id="ls" type="number" min="0" max="40" value="${t.spacing}" inputmode="numeric"></label>
+        <label class="field">Space between lines<input id="lg" type="number" min="0" max="80" value="${t.lineGap}" inputmode="numeric"></label>
+      </div>
+      <div class="row"><button class="btn sm" type="button" data-next="5">Next: Look and colors</button></div>
       </div></details>
-      <details class="step" data-step="4" ${t.step === 4 ? 'open' : ''}><summary><b>4. Look: thickness, style, colors</b><span class="recap" id="rc4"></span></summary><div class="stepbody">
+      <details class="step" data-step="5" ${t.step === 5 ? 'open' : ''}><summary><b>5. Look and colors</b><span class="recap" id="rc5"></span></summary><div class="stepbody">
       <div class="grid2">
         <label class="field">Letter thickness<select id="thk">${THICK.map(([v, n]) => `<option value="${v}" ${v === +t.thick ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label class="field">Letter style<select id="lk"></select></label>
@@ -861,6 +867,26 @@ function renderText() {
     SIZE_MODES.forEach(([k]) => { $('#m-' + k).hidden = k !== t.mode; });
     $('#lhl').hidden = t.mode !== 'fit' || t.auto; $('#ls').disabled = $('#lg').disabled = t.autoSp; $('#scl').hidden = t.mode === 'fit'; $('#lockw').hidden = t.mode !== 'fit'; $('#pdl').textContent = t.mode === 'fit' ? 'Margins (stitches and rows of background)' : 'Smallest margins (extra space is shared so the words stay centered between them)';
   };
+  // after each preview: grey out choices that can't work with what's picked above them
+  const paintSmall = box => $$('[data-ps]', box).forEach(b => { const s = (box._small || {})[b.dataset.ps]; b.classList.toggle('toosmall', !!s); b.title = s ? 'Too small for these words in this technique and yarn' : ''; });
+  const narrowLater = async (o, h, g, alive) => {
+    // thickness: options that would close up these letters
+    for (const op of $$('#thk option')) { const k = +op.value; if (!k) { op.disabled = false; continue; } const r = await E.fontFit({ ...o, height: h, thick: k, width: 0 }, t.tech); if (!alive()) return; op.disabled = !r.ok && k !== +t.thick; op.textContent = (THICK.find(x => x[0] === k) || [0, ''])[1] + (r.ok ? '' : ' (closes up these letters)'); }
+    // sizes: which standard sizes are too small for these words in this technique and yarn
+    const box = $('.pchips[data-for="pre"]'); if (!box || !t.text.trim()) return;
+    const ob = { ...o, font: 'block', autoSp: true }, least = await E.fontLeast({ ...ob, height: 7 }, t.tech, alive); if (!alive() || !least) return;
+    const tooSmall = {};
+    for (const [k, , w, hh] of E.SIZES) {
+      const [zw, zh] = t.land ? [hh, w] : [w, hh], z = E.toStitches(zw, zh, g, t.tech);
+      const L = await E.layout(ob, z.W, z.H, false); if (!alive()) return;
+      let best = L ? Math.min(...L.hs) : 0;
+      if (!L) { const one = await E.fitHeight({ ...ob, height: 7 }, z.W, z.H); if (!alive()) return; best = one; }
+      tooSmall[k] = best < least;
+    }
+    box._small = tooSmall; paintSmall(box);
+    if (!box._wired) { box._wired = true; box.addEventListener('click', () => setTimeout(() => paintSmall(box), 0)); }
+    const n = Object.values(tooSmall).filter(Boolean).length; const note = $('#psnote'); if (note) note.textContent = n ? `Faded sizes are too small for these words with this technique and yarn (${n} of ${E.SIZES.length}).` : '';
+  };
   const upd = async keep => {
     if (!$('#tx') || !$('#smd')) return;
     const me = ++run, alive = () => me === run && !!$('#tx');
@@ -875,9 +901,10 @@ function renderText() {
     const { est, g } = gaugeNow(); gUsed = g;
     $('#gnote').textContent = `${+t.gs || +t.gr ? 'Your swatch' : 'Estimated gauge'}: ${g.sts} ${t.tech === 'interlock' || t.tech === 'filet' ? 'squares' : 'stitches'} × ${g.rows} rows per 4 in with a ${E.hookName(E.hookOf(t.weight, t))} hook.${+t.gs || +t.gr ? '' : ' Swatch to check.'}`;
     const wn = E.WEIGHTS.find(w => w.id === t.weight).name, ti = E.TECHS[t.tech].short;
+    $('#rc2').textContent = t.text.trim() ? `"${t.text.replace(/\s+/g, ' ').trim().slice(0, 48)}"` : 'No words yet';
     $('#rc1').textContent = `${ti} · ${wn} · ${E.hookName(E.hookOf(t.weight, t))}${t.tech === 'tapestry' ? ' · ' + t.stitch : ''}`;
     const lookName = (LOOKS.find(x => x[0] === t.look) || LOOKS[0])[1].replace(/ \(.*/, ''), thName = (THICK.find(x => x[0] === +t.thick) || THICK[1])[1];
-    $('#rc4').textContent = `${lookName} · ${thName.toLowerCase()}`;
+    $('#rc5').textContent = `${lookName} · ${thName.toLowerCase()}`;
     if (!t.text.trim()) { grid = null; $('#mos').textContent = 'Type some words to see a preview.'; $('#fnote').textContent = ''; $('#sznote').textContent = ''; return; }
     const mosaic = t.tech === 'overlay' || t.tech === 'inset', o = { ...t, thick: 0, look: 'solid', width: 0, ratio: g.sts / g.rows, smooth: t.smooth && !mosaic }, oLook = { ...o, thick: t.thick, look: t.look }; // size and fonts are picked from the letters as drawn; thickness and style never change them
     const tg = target(g);
@@ -901,7 +928,7 @@ function renderText() {
     if (!alive()) return;
     let used = fit.ok.includes(t.font) ? t.font : fit.ok[0] || 'block';
     if (!tg && t.auto && !fit.h[used]) { const h = await E.fontLeast({ ...o, font: used }, t.tech, alive); if (!alive()) return; fit.h[used] = h || 7; }
-    $('#fo').innerHTML = FONTS.filter(([f]) => fit.ok.includes(f) || (!fit.ok.length && f === 'block')).map(([v, n]) => `<option value="${esc(v)}" ${v === used ? 'selected' : ''}>${esc(n)}</option>`).join(''); last = used;
+    $('#fo').innerHTML = FONTS.filter(([f]) => fit.ok.includes(f) || (!fit.ok.length && f === 'block')).map(([v, n]) => `<option value="${esc(v)}" ${v === used ? 'selected' : ''}>${esc(n)}${tg && fit.h[v] ? ` · up to ${fit.h[v]} rows` : ''}</option>`).join(''); last = used;
     $('#fontopts').hidden = used.startsWith('block'); $('#ls').disabled = !!E.SCRIPT[used]; $('#ls').title = E.SCRIPT[used] ? 'Script letters stay joined, so spacing is off' : ''; $('#sml').hidden = !used.startsWith('block') || mosaic;
     let hUse = tg || t.auto ? (fit.h[used] || 7) : t.height, scaleOk = true;
     if (tg && t.scale < 100) { // smaller letters in the same size piece
@@ -921,8 +948,8 @@ function renderText() {
     const p = { id: 'preview', grid, palette: pal(), b: 1, dirty: true, v: Date.now(), stitch: t.stitch, hook: t.hook || undefined, special: t.special && t.tech === 'overlay' };
     const W = grid[0].length, H = grid.length, win = W / g.sts * 4, hin = H / g.rows * 4, rc = E.rowCount(t.tech, W, t.stitch);
     $('#sz').textContent = `${fmt(win)} × ${fmt(hin)} in · ${fmt(win * 2.54)} × ${fmt(hin * 2.54)} cm`;
-    $('#rc2').textContent = `${(SIZE_MODES.find(x => x[0] === t.mode) || SIZE_MODES[0])[1].replace(/ \(.*/, '')}${tg && tg.label ? ': ' + tg.label.replace(/ \(.*/, '') : ''} · ${W} × ${H} · ${fmt(win)} × ${fmt(hin)} in · margins ${t.padT}/${t.padB}/${t.padL}/${t.padR}`;
-    $('#rc3').textContent = `${lines.join(' / ').slice(0, 44)} · ${fontName(used)} · ${hText}`;
+    $('#rc3').textContent = `${(SIZE_MODES.find(x => x[0] === t.mode) || SIZE_MODES[0])[1].replace(/ \(.*/, '')}${tg && tg.label ? ': ' + tg.label.replace(/ \(.*/, '') : ''} · ${W} × ${H} · ${fmt(win)} × ${fmt(hin)} in · margins ${t.padT}/${t.padB}/${t.padL}/${t.padR}`;
+    $('#rc4').textContent = `${lines.join(' / ').slice(0, 44)} · ${fontName(used)} · ${hText}`;
     $('#szinfo').textContent = `${W} ${t.tech === 'interlock' || t.tech === 'filet' ? 'squares' : 'stitches'} × ${H} rows in ${E.WEIGHTS.find(w => w.id === t.weight).name.toLowerCase()} yarn with a ${E.hookName(E.hookOf(t.weight, t))} hook (estimate).`;
     $('#sznote').innerHTML = (tg && tg.label ? `${esc(tg.label)}: ` : '') + `every row is ${rc.perRow} ${rc.unit}${rc.chain ? `, starting from a chain of ${rc.chain}` : ''}, and there are ${H} rows. The chart uses all ${(W * H).toLocaleString()} squares${tg ? ': the words sit inside your margins and the background fills every stitch around them' : ''}.` + (tg && tg.asked && tg.asked !== H && mosaic ? ` Mosaic needs an odd number of rows, so it's ${H} instead of ${tg.asked}.` : '');
     if (tg && !t.fill && lines.length > 1 && $('#brnote')) { const M = E.margins(t), used2 = made.filter(r => /[^0]/.test(r)).length; if (used2 < 0.6 * (H - M.t - M.b)) $('#brnote').textContent += '. Tip: Fill each line makes the shorter lines bigger to use more of the space.'; }
@@ -930,6 +957,7 @@ function renderText() {
     if (mosaic) { const m = E.mosaic(p); $('#mos').innerHTML = (m.changed ? `${m.changed} squares get adjusted for mosaic.` : 'No adjustments needed for mosaic.') + (p.special ? ' ' + specialLine(p) : ''); }
     else $('#mos').textContent = '';
     await fontNote(fit, used, { ...o, height: hUse }, alive, tg);
+    narrowLater({ ...o, font: used }, heights ? Math.min(...heights) : hUse, g, alive);
     if (!scaleOk && $('#fnote')) $('#fnote').insertAdjacentHTML('afterbegin', `<b>Letters this small don't read clearly in ${esc(fontName(used))}. Slide Letter size up, or pick another font.</b> `);
     if (!thickOk && $('#fnote')) $('#fnote').insertAdjacentHTML('afterbegin', `<b>At this size, ${t.thick > 0 ? 'this thickness closes up some letters (like the holes in A, B or O)' : 'thinner strokes break some letters'}. Try ${t.thick > 0 ? 'a thinner setting' : 'As drawn'} or bigger letters.</b> `);
   };
