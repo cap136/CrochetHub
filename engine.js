@@ -366,6 +366,8 @@ function fontLine(o, line, k, wantRef) {
   }
   return {bm: trim(bm), err: ink ? err/ink : 1, ref: wantRef ? {d: o.bold ? draw(false) : d, w: W, h: H, min: k*kx*0.12, cell: k*kx} : null};
 }
+// margins on each side (top, bottom, left, right); o.pad is the fallback for any side not set
+E.margins = o => { const v = (x) => x == null || x === '' || isNaN(+x) ? (+o.pad || 0) : Math.max(0, Math.round(+x)); return {t: v(o.padT), b: v(o.padB), l: v(o.padL), r: v(o.padR)}; };
 E.textToGrid = async (o) => {
   // o: {text, font, height (rows), spacing, lineGap, align, pad, width (0=auto), bold, threshold, ratio, smooth}
   const lines = o.text.split('\n');
@@ -375,18 +377,18 @@ E.textToGrid = async (o) => {
   // stack lines
   const lineW = bitmaps.map(b => b[0] ? b[0].length : 0);
   const contentW = Math.max(1, ...lineW);
-  const pad = o.pad;
-  const W = Math.max(o.width || 0, contentW + 2*pad);
+  const M = E.margins(o);
+  const W = Math.max(o.width || 0, contentW + M.l + M.r);
   const out = [];
   const blank = () => new Array(W).fill(0);
-  for (let i = 0; i < pad; i++) out.push(blank());
+  for (let i = 0; i < M.t; i++) out.push(blank());
   bitmaps.forEach((bm, i) => {
     if (i) for (let g = 0; g < o.lineGap; g++) out.push(blank());
     const w = bm[0] ? bm[0].length : 0;
-    let x0 = o.align === 'left' ? pad : o.align === 'right' ? W - pad - w : Math.floor((W - w)/2);
+    let x0 = o.align === 'left' ? M.l : o.align === 'right' ? W - M.r - w : M.l + Math.floor((W - M.l - M.r - w)/2);
     for (const r of bm) { const row = blank(); r.forEach((v,j) => { if (v && x0+j >= 0 && x0+j < W) row[x0+j] = 1; }); out.push(row); }
   });
-  for (let i = 0; i < pad; i++) out.push(blank());
+  for (let i = 0; i < M.b; i++) out.push(blank());
   return out.map(r => r.join(''));
 };
 // ---------- which fonts work: compares the stitched letters with the real letter shapes
@@ -418,7 +420,7 @@ const SCRIPT = {'Pacifico':16, 'Lobster':20, 'Dancing Script':24, 'Satisfy':20, 
 E.SCRIPT = SCRIPT;
 const fitMemo = new Map();
 E.fontFit = async (o, tech) => {
-  const key = JSON.stringify([o.text, o.font, o.height, o.spacing, o.bold, o.threshold, o.ratio, o.smooth, o.width, o.pad, tech]);
+  const key = JSON.stringify([o.text, o.font, o.height, o.spacing, o.bold, o.threshold, o.ratio, o.smooth, o.width, o.pad, o.padT, o.padB, o.padL, o.padR, tech]);
   if (fitMemo.has(key)) return fitMemo.get(key);
   const block = o.font.startsWith('block'), lines = o.text.split('\n').filter(l => l.trim()), bad = (why, hard) => ({ok:false, why, hard});
   const run = async () => {
@@ -433,7 +435,7 @@ E.fontFit = async (o, tech) => {
       const r = block ? {bm: blockLine(o, line), err: 0} : fontLine(o, line, 6, true);
       const slack = block ? 0 : Math.floor(line.replace(/\s/g,'').length / (SCRIPT[o.font] ? 3 : 6));
       const want = block ? shape(...flat(r.bm)) : shape(r.ref.d, r.ref.w, r.ref.h, r.ref.min, r.ref.cell);
-      if (o.width && r.bm[0].length + 2*o.pad > o.width) return bad('too wide', true);
+      if (o.width && r.bm[0].length + E.margins(o).l + E.margins(o).r > o.width) return bad('too wide', true);
       let bm = r.bm;
       if (!block) { const got = shape(...flat(bm)); if (!same(got, want, slack)) return bad('too small'); if (r.err > E.ERR) return bad('too small'); }
       if (tech === 'overlay' || tech === 'inset') {
@@ -456,7 +458,7 @@ E.fontMin = async (o, tech, alive) => {
 // biggest letter height whose words fit inside W stitches x H rows (with the margin)
 const fhMemo = new Map();
 E.fitHeight = async (o, W, H) => {
-  const key = JSON.stringify([o.text, o.font, o.spacing, o.lineGap, o.pad, o.bold, o.threshold, o.ratio, o.smooth, W, H]);
+  const key = JSON.stringify([o.text, o.font, o.spacing, o.lineGap, o.pad, o.padT, o.padB, o.padL, o.padR, o.bold, o.threshold, o.ratio, o.smooth, W, H]);
   if (fhMemo.has(key)) return fhMemo.get(key);
   const fits = async h => { const g = await E.textToGrid({...o, height: h, width: 0}); return g[0].length <= W && g.length <= H; };
   const block = o.font.startsWith('block');
@@ -473,6 +475,8 @@ E.fontLeast = async (o, tech, alive) => {
 };
 // put a text grid in the middle of exactly W x H, background filling the rest
 E.placeIn = (grid, W, H) => { const out = grid.map(r => r.length < W ? r.padEnd(W, '0') : r.slice(0, W)); const extra = H - out.length, top = Math.max(0, Math.floor(extra / 2)), blank = '0'.repeat(W); return [...Array(top).fill(blank), ...out, ...Array(Math.max(0, extra - top)).fill(blank)].slice(0, H); };
+// empty rows and columns of one color around a chart
+E.marginsOf = (grid, bg) => { const c = String(bg), H = grid.length, W = grid[0].length, rowE = r => [...grid[r]].every(x => x === c), colE = j => grid.every(r => r[j] === c); let t = 0, b = 0, l = 0, r = 0; while (t < H && rowE(t)) t++; if (t === H) return {t: H, b: 0, l: W, r: 0}; while (rowE(H-1-b)) b++; while (colE(l)) l++; while (colE(W-1-r)) r++; return {t, b, l, r}; };
 function trim(bm){
   let top = 0, bot = bm.length - 1, l = Infinity, r = -1;
   const has = row => row.some(v => v);
