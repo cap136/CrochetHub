@@ -47,8 +47,8 @@ ul,ol{padding-left:22px;margin:0}li{margin:6px 0}
 <body>
 <main>
 <h1>Be the portal</h1>
-<p class="mut">Purple and cream, about 8¾ × 5¾ in. 44 stitches × 33 rows.</p>
-<svg id="chart" viewBox="0 0 880 561" role="img" aria-label="Chart of the sign with the current row outlined in orange"></svg>
+<p class="mut">Purple and cream, about 8¾ × 6¼ in. 44 stitches × 36 rows.</p>
+<svg id="chart" viewBox="0 0 880 612" role="img" aria-label="Chart of the sign with the current row outlined in orange"></svg>
 <div class="bar"><i id="fill"></i></div>
 <div class="meta"><span id="count"></span><span id="saved" role="status"></span></div>
 
@@ -69,7 +69,7 @@ ul,ol{padding-left:22px;margin:0}li{margin:6px 0}
 <ul>
 <li>DK (3) yarn, one ball of cream and one of purple</li>
 <li>4 mm hook, scissors, yarn needle</li>
-<li>Gauge: 20 sc × 23 rows = 4 in. Worsted yarn with a 5 mm hook also works and comes out about 11 × 7¼ in.</li>
+<li>Gauge: 20 sc × 23 rows = 4 in. Worsted yarn with a 5 mm hook also works and comes out about 11 × 8 in.</li>
 </ul>
 <h2>How to work it</h2>
 <ul>
@@ -82,7 +82,7 @@ ul,ol{padding-left:22px;margin:0}li{margin:6px 0}
 </ul>
 <h2>Finishing</h2>
 <ul>
-<li>Fasten off after row 33 and weave in the ends.</li>
+<li>Fasten off after row 36 and weave in the ends.</li>
 <li>Lightly steam or wet block it flat so the border sits straight.</li>
 <li>To hang it, use removable strips on the back or sew a loop to each top corner.</li>
 </ul>
@@ -90,13 +90,13 @@ ul,ol{padding-left:22px;margin:0}li{margin:6px 0}
 </main>
 <script>
 {
-const G=["00000000000000000000000000000000000000000000", "01111111111111111111111111111111111111111110", "01111111111111111111111111111111111111111110", "01100000000000000000000000000000000000000110", "01100000000000001111000111110000000000000110", "01100000000000001101100110000000000000000110", "01100000000000001101100110000000000000000110", "01100000000000001111000111100000000000000110", "01100000000000001101100110000000000000000110", "01100000000000001101100110000000000000000110", "01100000000000001111000111110000000000000110", "01100000000000000000000000000000000000000110", "01100000000000000000000000000000000000000110", "01100000000001111110110110111110000000000110", "01100000000001111110110110110000000000000110", "01100000000000011000110110110000000000000110", "01100000000000011000111110111100000000000110", "01100000000000011000110110110000000000000110", "01100000000000011000110110110000000000000110", "01100000000000011000110110111110000000000110", "01100000000000000000000000000000000000000110", "01100000000000000000000000000000000000000110", "01101111000111001111001111110011100110000110", "01101101101101101101101111110110110110000110", "01101101101101101101100011000110110110000110", "01101111001101101111000011000111110110000110", "01101100001101101101100011000110110110000110", "01101100001101101101100011000110110110000110", "01101100000111001101100011000110110111110110", "01100000000000000000000000000000000000000110", "01111111111111111111111111111111111111111110", "01111111111111111111111111111111111111111110", "00000000000000000000000000000000000000000000"];
+const G=["00000000000000000000000000000000000000000000", "01111111111111111111111111111111111111111110", "01111111111111111111111111111111111111111110", "01100000000000000000000000000000000000000110", "01100000000000001111000111110000000000000110", "01100000000000001111100111110000000000000110", "01100000000000001101100110000000000000000110", "01100000000000001111000111100000000000000110", "01100000000000001111100111100000000000000110", "01100000000000001101100110000000000000000110", "01100000000000001111100111110000000000000110", "01100000000000001111000111110000000000000110", "01100000000000000000000000000000000000000110", "01100000000000000000000000000000000000000110", "01100000000001111110110110111110000000000110", "01100000000001111110110110111110000000000110", "01100000000000011000110110110000000000000110", "01100000000000011000111110111100000000000110", "01100000000000011000111110111100000000000110", "01100000000000011000110110110000000000000110", "01100000000000011000110110111110000000000110", "01100000000000011000110110111110000000000110", "01100000000000000000000000000000000000000110", "01100000000000000000000000000000000000000110", "01101111000111001111001111110011100110000110", "01101111101111101111101111110111110110000110", "01101101101101101101100011000110110110000110", "01101111101101101111100011000111110110000110", "01101111001101101111000011000111110110000110", "01101100001101101101100011000110110110000110", "01101100001111101101100011000110110111110110", "01101100000111001101100011000110110111110110", "01100000000000000000000000000000000000000110", "01111111111111111111111111111111111111111110", "01111111111111111111111111111111111111111110", "00000000000000000000000000000000000000000000"];
 const H=G.length,W=G[0].length,N=['Cream','Purple'],C=['#f1e8d6','#4f2160'],$=i=>document.getElementById(i);
 // rows in working order: row 1 is the bottom of the chart; odd rows go right to left
 const R=G.map((_,k)=>{const s=[...G[H-1-k]],rtl=k%2===0;if(rtl)s.reverse();const o=[];s.forEach((c,i)=>{const l=o[o.length-1];if(l&&l.c===+c)l.n++;else o.push({c:+c,n:1,i})});o.forEach(q=>q.x=rtl?W-q.i-q.n:q.i);return o});
-const KEY='be-the-portal-sign-v1';
+const KEY='be-the-portal-sign-v2',OLD='be-the-portal-sign-v1';
 let done={},cur=0,arm=0;
-try{done=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+try{done=JSON.parse(localStorage.getItem(KEY))||null;if(!done){done={};const o=JSON.parse(localStorage.getItem(OLD))||{};for(const q in o)if(/^r[1-4]s/.test(q))done[q]=o[q]}}catch(e){done={}}
 const k=(r,s)=>'r'+(r+1)+'s'+(s+1),on=(r,s)=>done[k(r,s)]>0,full=r=>R[r].every((_,s)=>on(r,s));
 const first=()=>{const i=R.findIndex((_,r)=>!full(r));return i<0?H-1:i};
 const local=()=>{try{localStorage.setItem(KEY,JSON.stringify(done));return true}catch(e){return false}};
@@ -112,7 +112,7 @@ function draw(){
  const r=cur,row=R[r],nx=row.findIndex((_,s)=>!on(r,s)),fin=R.filter((_,i)=>full(i)).length,y=(H-1-r)*ch;
  const hr=$('hr'),hs=$('hs');hr.setAttribute('y',y-1);hr.setAttribute('width',W*cw-4);hr.setAttribute('height',ch+2);
  const q=nx<0?{x:0,n:0}:row[nx];hs.setAttribute('x',q.x*cw);hs.setAttribute('y',y);hs.setAttribute('width',q.n*cw);hs.setAttribute('height',ch);
- $('fill').style.width=fin/H*100+'%';$('count').textContent=fin===H?'All 33 rows done':`${fin} of ${H} rows done`;
+ $('fill').style.width=fin/H*100+'%';$('count').textContent=fin===H?`All ${H} rows done`:`${fin} of ${H} rows done`;
  $('rt').textContent='Row '+(r+1);$('dir').textContent=r%2?'Back side, chart goes left to right':'Front side, chart goes right to left';
  $('before').textContent=r?'Ch 1, turn, then:':'With cream, ch 45. Start in the 2nd ch from the hook:';
  if(shown!==r){$('steps').innerHTML=row.map((s,i)=>`<button class="st" role="checkbox" data-s="${i}">${tick}<span class="tx">${N[s.c]}: ${s.n} sc</span><span class="sw" style="background:${C[s.c]}"></span></button>`).join('');shown=r}

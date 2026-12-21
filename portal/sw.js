@@ -1,5 +1,5 @@
 // Keeps the Be the portal pattern working with no internet.
-const CACHE = 'be-the-portal-v1';
+const CACHE = 'be-the-portal-v2';
 const FILES = ['./', './index.html', './manifest.json', './icon-180.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
