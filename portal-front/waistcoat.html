@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Waistcoat stitch guide</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#4f2160">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#faf5ea,#24132c);--ink:light-dark(#321540,#f6eddc);--mut:light-dark(#69517a,#cbb7d3);--card:light-dark(#fff,#341d3f);--ln:light-dark(#cdbdd3,#674b75);--pri:light-dark(#4f2160,#f1e8d6);--on:light-dark(#fff8ea,#321540)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+main{max-width:620px;margin:auto;padding:max(16px,env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom))}
+a.bk{color:var(--mut);font-size:15px}
+h1{font-size:30px;line-height:1.1;margin:10px 0 2px}
+.mut{color:var(--mut);font-size:15px;margin:0 0 12px}
+.card{background:var(--card);border:2px solid var(--ln);border-radius:16px;padding:14px}
+.n{font-size:14px;font-weight:700;color:var(--mut);letter-spacing:.04em}
+h2{font-size:23px;line-height:1.2;margin:2px 0 10px}
+svg.pic{display:block;width:100%;height:auto;background:#f6efe2;border-radius:12px}
+.tx{margin:12px 0 0}.tx p{margin:0 0 8px}
+.tip{border-left:4px solid #e2721b;padding:2px 0 2px 10px;font-size:16px}
+.dots{display:flex;gap:6px;justify-content:center;margin:14px 0 4px}.dots i{width:9px;height:9px;border-radius:50%;background:var(--ln)}.dots i.on{background:var(--pri)}
+.nav{display:grid;grid-template-columns:1fr 1.6fr;gap:10px;margin-top:10px}
+button{font:inherit;font-weight:600;color:inherit;min-height:56px;border-radius:12px;border:2px solid var(--ln);background:var(--card);cursor:pointer}
+button.pri{background:var(--pri);color:var(--on);border-color:var(--pri)}
+button:disabled{opacity:.4}
+button:focus-visible{outline:3px solid #e2721b;outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<a class="bk" href="./">Back to the pattern</a>
+<h1>Waistcoat stitch</h1>
+<p class="mut">Also called center single crochet or knit stitch. It's a single crochet worked in a different spot, so the stitches stack straight up and letters stay crisp.</p>
+<div class="card" aria-live="polite">
+<div class="n" id="num"></div>
+<h2 id="ttl"></h2>
+<svg class="pic" id="pic" viewBox="0 0 360 230" role="img"></svg>
+<div class="tx" id="txt"></div>
+</div>
+<div class="dots" id="dots"></div>
+<div class="nav"><button id="back">Back</button><button id="next" class="pri">Next</button></div>
+</main>
+<script>
+{
+const CR='#efe4cf',PU='#7a4a95',DK='#3a2a40',OR='#e2721b';
+const $=i=>document.getElementById(i);
+// one single crochet seen from the front: a V with its top loops above it
+const st=(cx,y,c=CR)=>`<path d="M${cx-17} ${y}L${cx} ${y+38}L${cx+17} ${y}" fill="none" stroke="${DK}" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><path d="M${cx-17} ${y}L${cx} ${y+38}L${cx+17} ${y}" fill="none" stroke="${c}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>`;
+const top=(cx,y,c=CR)=>`<ellipse cx="${cx}" cy="${y-9}" rx="20" ry="6.5" fill="none" stroke="${DK}" stroke-width="9"/><ellipse cx="${cx}" cy="${y-9}" rx="20" ry="6.5" fill="none" stroke="${c}" stroke-width="5"/>`;
+const row=(y,n=5,cols=[],tops=true,x0=52,dx=64)=>{let s='';for(let i=0;i<n;i++){const c=cols[i]||CR;s+=st(x0+i*dx,y,c);if(tops)s+=top(x0+i*dx,y,c)}return s};
+const lbl=(x,y,t,a='middle')=>`<text x="${x}" y="${y}" text-anchor="${a}" font-size="15" font-weight="700" fill="${DK}" font-family="system-ui,sans-serif">${t}</text>`;
+const tap=(x,y,n)=>`<circle cx="${x}" cy="${y}" r="13" fill="${OR}"/><text x="${x}" y="${y+5}" text-anchor="middle" font-size="15" font-weight="800" fill="#fff" font-family="system-ui,sans-serif">${n}</text>`;
+const ring=(x,y,r=8)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${OR}" stroke-width="4"/>`;
+// crochet hook coming in from the upper right, tip at (x,y)
+const hook=(x,y)=>`<g transform="translate(${x} ${y}) rotate(-35)"><rect x="4" y="-5" width="190" height="10" rx="5" fill="#b8bcc4" stroke="${DK}" stroke-width="2"/><path d="M6 -5Q-6 -5 -4 4Q-2 9 8 6" fill="#b8bcc4" stroke="${DK}" stroke-width="2"/><rect x="120" y="-9" width="70" height="18" rx="6" fill="#c98a5b" stroke="${DK}" stroke-width="2"/></g>`;
+// hook lying flat with loops on it
+const flat=(loops,newc)=>{let s=`<rect x="70" y="100" width="260" height="12" rx="6" fill="#b8bcc4" stroke="${DK}" stroke-width="2"/><path d="M72 100Q50 100 52 112Q54 120 70 116" fill="#b8bcc4" stroke="${DK}" stroke-width="2"/><rect x="250" y="95" width="80" height="22" rx="7" fill="#c98a5b" stroke="${DK}" stroke-width="2"/>`;
+ loops.forEach((c,i)=>{const x=120+i*48;s+=`<ellipse cx="${x}" cy="106" rx="11" ry="24" fill="none" stroke="${DK}" stroke-width="9"/><ellipse cx="${x}" cy="106" rx="11" ry="24" fill="none" stroke="${c}" stroke-width="5"/>`});
+ if(newc)s+=`<path d="M58 106C40 140 40 190 20 220" fill="none" stroke="${DK}" stroke-width="9"/><path d="M58 106C40 140 40 190 20 220" fill="none" stroke="${newc}" stroke-width="5"/>`;
+ return s};
+const S=[
+{t:'Find the V',d:row(120,5,[,,],true)+ring(180,140,26)+lbl(180,215,'The front of each stitch is a V'),
+ x:'<p>Look at the front of your last row. Each single crochet has two legs that make a V, with loops across the top.</p>'},
+{t:'Where the hook goes',d:row(110,2,[],true,90,180)+`<path d="M90 50V88" stroke="${OR}" stroke-width="4" marker-end="url(#a)"/>`+ring(270,128,9)+tap(90,40,1)+tap(270,60,2)+`<path d="M270 74V112" stroke="${OR}" stroke-width="4" marker-end="url(#a)"/>`+lbl(90,195,'Regular sc:')+lbl(90,213,'under the top loops')+lbl(270,195,'Waistcoat:')+lbl(270,213,'center of the V'),
+ x:'<p>A regular single crochet goes under the two loops on top (1).</p><p>Waistcoat goes straight through the middle of the V, between the two legs and below the top loops (2).</p>'},
+{t:'Put your hook in the center',d:row(120,3,[],true,116)+hook(180,138)+ring(180,138,10)+tap(212,100,1),
+ x:'<p>Push the hook through the center of the V, from front to back. It comes out on the back between the same two legs.</p><p class="tip">If the center is hard to find, gently spread the two legs apart with the hook tip first.</p>'},
+{t:'Yarn over, pull up a loop',d:flat([CR,CR])+tap(120,60,1)+tap(168,60,2)+lbl(200,170,'2 loops on the hook'),
+ x:'<p>Yarn over and pull the loop back through to the front. You now have 2 loops on the hook.</p><p class="tip">Pull this loop up a little taller than usual. Waistcoat stitch is tight, and a taller loop keeps the next row from getting stiff. If it still feels tight, go up a hook size.</p>'},
+{t:'Yarn over, pull through both',d:flat([CR])+tap(120,60,1)+lbl(200,170,'1 loop left. Stitch done'),
+ x:'<p>Yarn over again and pull through both loops. That\'s one waistcoat stitch.</p><p>Move to the next V and repeat across the row.</p>'},
+{t:'What it looks like',d:row(162,5,[],false)+row(114,5,[,PU,PU,PU],false)+row(66,5,[,PU,,PU],false)+row(18,5,[,PU,,PU],true)+lbl(180,224,'Columns stack straight'),
+ x:'<p>Each new V sits right on top of the one below it, so color blocks keep straight edges instead of slanting. That is what makes the letters crisp.</p>'},
+{t:'Changing colors',d:flat([CR,CR],PU)+tap(120,60,1)+tap(40,150,2)+lbl(230,170,'Last cream stitch'),
+ x:'<p>Work the last stitch of the old color until 2 loops are on the hook (1). Yarn over with the new color and pull it through both (2). That\'s the same color change as the pattern.</p><p class="tip">Carry the color you aren\'t using inside the stitches, toward the back. Keep it snug so it doesn\'t peek through the front.</p>'},
+{t:'Every row from the front',d:[40,90,140].map(y=>`<path d="M300 ${y}H70" stroke="${PU}" stroke-width="10" stroke-linecap="round"/><path d="M84 ${y-12}L66 ${y}L84 ${y+12}" fill="none" stroke="${PU}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M300 ${y}l26 10M300 ${y}l26 -6M60 ${y}l-26 10M60 ${y}l-26 -6" stroke="${DK}" stroke-width="3"/>`).join('')+lbl(180,190,'Right to left, every row')+lbl(180,212,'Cut at the end, rejoin at the right'),
+ x:'<p>For the cleanest look, don\'t turn. Work every row right to left from the front. At the end of the row, cut both colors with 5 in tails, then join them again at the right edge for the next row.</p><p>The pattern page already reads right to left on every row.</p>'},
+{t:'Practice swatch',d:row(160,5,[],false)+row(110,5,[],false)+row(60,5,[],true)+lbl(180,222,'6 rows of 10 stitches'),
+ x:'<p>Chain 11. Row 1: sc in the 2nd chain from the hook and across (10 sc).</p><p>Rows 2 to 6: don\'t turn. Cut the yarn, join it at the right edge, ch 1, then 1 waistcoat stitch in each stitch (10). Row 1 of any project is always regular sc, because the chain has no Vs yet.</p><p class="tip">The first and last stitch of a row can be fiddly. In the pattern those are purple border stitches, so a regular sc there is fine.</p>'},
+];
+const defs=`<defs><marker id="a" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="${OR}"/></marker></defs>`;
+let i=0;try{i=+localStorage.getItem('wst-step-front')||0}catch(e){}
+$('dots').innerHTML=S.map(()=>'<i></i>').join('');
+function show(){const s=S[i];$('num').textContent=`STEP ${i+1} OF ${S.length}`;$('ttl').textContent=s.t;$('pic').innerHTML=defs+s.d;$('pic').setAttribute('aria-label',s.t);$('txt').innerHTML=s.x;
+ [...$('dots').children].forEach((d,k)=>d.className=k===i?'on':'');$('back').disabled=!i;$('next').textContent=i===S.length-1?'Start over':'Next';try{localStorage.setItem('wst-step-front',i)}catch(e){}}
+$('back').onclick=()=>{i--;show()};$('next').onclick=()=>{i=i===S.length-1?0:i+1;show();scrollTo(0,0)};
+show();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
