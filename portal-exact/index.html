@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Be the portal, 61 x 40</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#4f2160">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Portal 61x40">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#faf5ea,#24132c);--ink:light-dark(#321540,#f6eddc);--mut:light-dark(#69517a,#cbb7d3);--card:light-dark(#fff,#341d3f);--ln:light-dark(#cdbdd3,#674b75);--pri:light-dark(#4f2160,#f1e8d6);--on:light-dark(#fff8ea,#321540)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+main{max-width:680px;margin:auto;padding:max(16px,env(safe-area-inset-top)) 16px calc(48px + env(safe-area-inset-bottom))}
+h1{font-size:32px;line-height:1.05;font-weight:800;margin:0 0 4px}h2{font-size:23px;line-height:1.15;margin:36px 0 10px}p{margin:0 0 10px}
+.mut{color:var(--mut);font-size:15px}
+button{font:inherit;color:inherit;min-height:48px;border-radius:12px;border:2px solid var(--ln);background:var(--card);padding:8px 16px;cursor:pointer;font-weight:500;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid #e2721b;outline-offset:2px}
+button:disabled{opacity:.4}
+.pri{background:var(--pri);color:var(--on);border-color:var(--pri)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#chart{display:block;width:100%;height:auto;border-radius:8px;margin:12px 0}
+.bar{height:10px;border-radius:5px;background:var(--ln);overflow:hidden}.bar i{display:block;height:100%;background:var(--pri);width:0}
+.meta{display:flex;justify-content:space-between;gap:12px;margin:6px 0 18px;font-size:15px;color:var(--mut)}
+.rh{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}.rh h2{margin:0;font-size:30px;font-weight:800}
+#before{font-weight:500;margin:8px 0 12px}
+#steps{display:grid;gap:8px}
+.st{display:flex;align-items:center;gap:14px;width:100%;min-height:60px;text-align:left;font-size:20px;font-weight:700}
+.st .box{flex:none;width:30px;height:30px;border:3px solid var(--pri);border-radius:8px;display:grid;place-items:center;color:var(--on)}
+.st svg{width:20px;display:none}.st[aria-checked=true] svg{display:block}.st[aria-checked=true] .box{background:var(--pri)}
+.st[aria-checked=true] .tx{text-decoration:line-through;opacity:.55}
+.st.now{border-color:#e2721b;border-width:3px}
+.sw{flex:none;width:34px;height:34px;border-radius:50%;border:2px solid var(--ln);margin-left:auto}
+.nav{display:grid;grid-template-columns:1fr 1.6fr;gap:10px;margin:14px 0 10px}.nav button{min-height:56px}
+#all{width:100%}
+#rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px}
+#rows button{padding:4px}#rows .d{background:var(--pri);color:var(--on);border-color:var(--pri)}#rows .c{outline:3px solid #e2721b;outline-offset:1px}
+ul,ol{padding-left:22px;margin:0}li{margin:6px 0}
+#reset{margin-top:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>Be the portal</h1>
+<p class="mut">Built from the No Weenies Allowed chart. 61 stitches × 40 rows. Turn every row.</p>
+<svg id="chart" viewBox="0 0 1220 800" role="img" aria-label="Chart of the sign with the current row outlined in orange"></svg>
+<div class="bar"><i id="fill"></i></div>
+<div class="meta"><span id="count"></span><span id="saved" role="status"></span></div>
+
+<section aria-label="Current row">
+<div class="rh"><h2 id="rt"></h2><span class="mut" id="dir"></span></div>
+<p id="before"></p>
+<div id="steps"></div>
+<div class="nav"><button id="back">Back</button><button id="next">Next row</button></div>
+<button id="all"></button>
+</section>
+
+<h2>Jump to a row</h2>
+<p class="mut">Filled rows are finished.</p>
+<div id="rows"></div>
+<button id="reset">Start over</button>
+
+<h2>What you need</h2>
+<ul>
+<li>DK (3) yarn, one ball of cream and one of purple</li>
+<li>4 mm hook, scissors, yarn needle</li>
+<li>Gauge: 20 sc × 23 rows = 4 in, which comes out about 12¼ × 7 in.</li>
+<li>To match the 8½ × 5½ in sign you need about 29 sc × 29 rows = 4 in. Use thinner yarn and a smaller hook, and swatch first.</li>
+</ul>
+<h2>How to work it</h2>
+<ul>
+<li>Every stitch is a single crochet (sc). Each row adds up to 61.</li>
+<li>To switch colors, stop when the last stitch of the old color has 2 loops left on the hook. Pull the new color through both loops.</li>
+<li>Rows 1 and 40 are all cream. Join purple in row 2. From there through row 39, lay the color you aren't using along the top of the row and crochet over it.</li>
+<li>End each row with ch 1 and turn. The ch 1 doesn't count as a stitch.</li>
+<li>Odd rows are the front. On even rows you're looking at the back, so keep the yarn tails on the side facing you.</li>
+<li>These directions are for right-handed crochet.</li>
+</ul>
+<h2>Finishing</h2>
+<ul>
+<li>Cut purple after row 39. Fasten off cream after row 40 and weave in the ends.</li>
+<li>Lightly steam or wet block it flat so the border sits straight.</li>
+<li>To hang it, use removable strips on the back or sew a loop to each top corner.</li>
+</ul>
+<p class="mut" id="off" style="margin-top:28px"></p>
+</main>
+<script>
+{
+const G=["0000000000000000000000000000000000000000000000000000000000000", "0011111111111111111111111111111111111111111111111111111111100", "0111111111111111111111111111111111111111111111111111111111110", "0110000000000000000000000000000000000000000000000000000000110", "0110000000000000000000000000000000000000000000000000000000110", "0110000000000000000000001111110011111000000000000000000000110", "0110000000000000000000001111111011000000000000000000000000110", "0110000000000000000000001110011011110000000000000000000000110", "0110000000000000000000001111110011110000000000000000000000110", "0110000000000000000000001111110011000000000000000000000000110", "0110000000000000000000001110011011000000000000000000000000110", "0110000000000000000000001111111011111000000000000000000000110", "0110000000000000000000001111110011111000000000000000000000110", "0110000000000000000000000000000000000000000000000000000000110", "0110000000000000000000000000000000000000000000000000000000110", "0110000000000000000011111101100111011111000000000000000000110", "0110000000000000000011111101100111011000000000000000000000110", "0110000000000000000000110001100111011110000000000000000000110", "0110000000000000000000110001100111011110000000000000000000110", "0110000000000000000000110001111111011000000000000000000000110", "0110000000000000000000110001111111011000000000000000000000110", "0110000000000000000000110001100111011000000000000000000000110", "0110000000000000000000110001100111011111000000000000000000110", "0110000000000000000000110001100111011111000000000000000000110", "0110000000000000000000000000000000000000000000000000000000110", "0110000000000000000000000000000000000000000000000000000000110", "0110000001111110011111110111111001111110111111101100000000110", "0110000001111111011111110111111101111110111111101100000000110", "0110000001110011011001110111001100011000011101101100000000110", "0110000001110011011001110111001100011000011101101100000000110", "0110000001111111011001110111111100011000011111101100000000110", "0110000001111110011001110111111000011000011111101100000000110", "0110000001110000011001110111011000011000011111101100000000110", "0110000001110000011111110111011100011000011001101111000000110", "0110000001110000001111100111001100011000011001101111000000110", "0110000000000000000000000000000000000000000000000000000000110", "0110000000000000000000000000000000000000000000000000000000110", "0111111111111111111111111111111111111111111111111111111111110", "0011111111111111111111111111111111111111111111111111111111100", "0000000000000000000000000000000000000000000000000000000000000"];
+const H=G.length,W=G[0].length,N=['Cream','Purple'],C=['#f1e8d6','#4f2160'],$=i=>document.getElementById(i);
+// rows in working order: row 1 is the bottom of the chart; odd rows go right to left
+const R=G.map((_,k)=>{const s=[...G[H-1-k]],rtl=k%2===0;if(rtl)s.reverse();const o=[];s.forEach((c,i)=>{const l=o[o.length-1];if(l&&l.c===+c)l.n++;else o.push({c:+c,n:1,i})});o.forEach(q=>q.x=rtl?W-q.i-q.n:q.i);return o});
+const KEY='be-the-portal-exact-v1';
+let done={},cur=0,arm=0;
+try{done=JSON.parse(localStorage.getItem(KEY))||null;if(!done)done={}}catch(e){done={}}
+const k=(r,s)=>'r'+(r+1)+'s'+(s+1),on=(r,s)=>done[k(r,s)]>0,full=r=>R[r].every((_,s)=>on(r,s));
+const first=()=>{const i=R.findIndex((_,r)=>!full(r));return i<0?H-1:i};
+const local=()=>{try{localStorage.setItem(KEY,JSON.stringify(done));return true}catch(e){return false}};
+function put(list,v){const t=Date.now();list.forEach(q=>done[q]=v?t:-t);$('saved').textContent=local()?'Saved':'Could not save';draw()}
+const svg=$('chart'),cw=20,ch=20;
+let cells='';G.forEach((r,y)=>{let x=0;while(x<W){let e=x;while(e<W&&r[e]===r[x])e++;cells+=`<rect x="${x*cw}" y="${y*ch}" width="${(e-x)*cw}" height="${ch}" fill="${C[r[x]]}"/>`;x=e}});
+for(let x=1;x<W;x++)cells+=`<path d="M${x*cw} 0V${H*ch}" stroke="#8f7a99" stroke-opacity=".35"/>`;
+for(let y=1;y<H;y++)cells+=`<path d="M0 ${y*ch}H${W*cw}" stroke="#8f7a99" stroke-opacity=".35"/>`;
+svg.innerHTML=cells+'<rect id="hr" x="2" fill="none" stroke="#e2721b" stroke-width="4"/><rect id="hs" fill="#e2721b" fill-opacity=".55"/>';
+const tick='<span class="box"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="3.5"><path d="M3 11l5 5 9-12"/></svg></span>';
+let shown=-1;
+function draw(){
+ const r=cur,row=R[r],nx=row.findIndex((_,s)=>!on(r,s)),fin=R.filter((_,i)=>full(i)).length,y=(H-1-r)*ch;
+ const hr=$('hr'),hs=$('hs');hr.setAttribute('y',y-1);hr.setAttribute('width',W*cw-4);hr.setAttribute('height',ch+2);
+ const q=nx<0?{x:0,n:0}:row[nx];hs.setAttribute('x',q.x*cw);hs.setAttribute('y',y);hs.setAttribute('width',q.n*cw);hs.setAttribute('height',ch);
+ $('fill').style.width=fin/H*100+'%';$('count').textContent=fin===H?`All ${H} rows done`:`${fin} of ${H} rows done`;
+ $('rt').textContent='Row '+(r+1);$('dir').textContent=r%2?'Back side, chart goes left to right':'Front side, chart goes right to left';
+ $('before').textContent=r?'Ch 1, turn, then:':'With cream, ch 62. Start in the 2nd ch from the hook:';
+ if(shown!==r){$('steps').innerHTML=row.map((s,i)=>`<button class="st" role="checkbox" data-s="${i}">${tick}<span class="tx">${N[s.c]}: ${s.n} sc</span><span class="sw" style="background:${C[s.c]}"></span></button>`).join('');shown=r}
+ [...$('steps').children].forEach((b,i)=>{b.setAttribute('aria-checked',on(r,i));b.classList.toggle('now',i===nx)});
+ $('back').disabled=r===0;$('next').disabled=r===H-1;$('next').className=nx<0?'pri':'';$('all').textContent=nx<0?'Uncheck this row':'Check the whole row';
+ [...$('rows').children].forEach((b,i)=>{b.className=(full(i)?'d ':'')+(i===r?'c':'');b.setAttribute('aria-label',`Row ${i+1}${full(i)?', done':''}`)});
+}
+$('rows').innerHTML=R.map((_,i)=>`<button data-r="${i}">${i+1}</button>`).join('');
+$('steps').onclick=e=>{const b=e.target.closest('.st');if(b){const s=+b.dataset.s;put([k(cur,s)],!on(cur,s))}};
+$('back').onclick=()=>{cur--;draw()};$('next').onclick=()=>{cur++;draw()};
+$('all').onclick=()=>put(R[cur].map((_,s)=>k(cur,s)),!full(cur));
+$('rows').onclick=e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.r;draw();$('chart').scrollIntoView({block:'start'})}};
+$('reset').onclick=()=>{if(!arm){arm=setTimeout(()=>{arm=0;$('reset').textContent='Start over'},4000);$('reset').textContent='Tap again to clear every check';return}
+ clearTimeout(arm);arm=0;$('reset').textContent='Start over';cur=0;put(Object.keys(done),false);scrollTo(0,0)};
+cur=first();draw();
+// offline: save this page on the phone so it opens with no internet
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('off').textContent='Saved for offline. Checks are kept on this phone.'}).catch(()=>{})}
+}
+</script>
+</body>
+</html>
